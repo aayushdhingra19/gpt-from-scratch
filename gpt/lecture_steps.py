@@ -132,7 +132,7 @@ def blocks_body(layer_norm):
 @dataclass
 class Stage:
     build: Callable  # vocab_size -> model
-    lecture_loss: float  # validation loss quoted in the lecture
+    lecture_loss: float  # validation loss quoted in the lecture or its commit messages
     learning_rate: float = 1e-3
     steps: int = 5000
 
@@ -151,8 +151,8 @@ STAGES = {
 
 
 def count_bigram_loss(train, val, vocab_size):
-    """Validation loss of a bigram table filled by counting pairs (plus one each).
-    It shows what a bigram model can reach at all, with no training involved."""
+    """Validation loss of a bigram table filled by counting the pairs in the training
+    text (plus one each). The trained bigram model should end up close to it."""
     pairs = train[:-1] * vocab_size + train[1:]
     counts = torch.bincount(pairs, minlength=vocab_size**2).view(vocab_size, vocab_size) + 1.0
     log_probs = (counts / counts.sum(1, keepdim=True)).log()

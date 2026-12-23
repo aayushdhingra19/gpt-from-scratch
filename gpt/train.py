@@ -15,6 +15,11 @@ from gpt.evaluate import mean_loss
 from gpt.model import GPT, GPTConfig
 
 
+# Settings that may change on resume without changing what is learned, apart
+# from how long training lasts and which dropout masks are drawn.
+FREE_TO_CHANGE = {"max_steps", "eval_interval", "micro_batches"}
+
+
 def available_devices():
     """Usable devices, slowest first."""
     devices = ["cpu"]
@@ -69,6 +74,8 @@ def train(config, out_dir, text, device, resume=False):
     checkpoint_path = out_dir / "checkpoint.pt"
     if checkpoint_path.exists() and not resume:
         raise FileExistsError(f"{checkpoint_path} exists; use --resume or another --out")
+    if resume and not checkpoint_path.exists():
+        raise FileNotFoundError(f"nothing to resume: {checkpoint_path} does not exist yet")
 
     torch.manual_seed(config["seed"])
     # Batches have their own generator, so nothing else can change their order.
@@ -84,6 +91,9 @@ def train(config, out_dir, text, device, resume=False):
     if resume:
         # Only tensors and plain values are loaded, never arbitrary code.
         saved = torch.load(checkpoint_path, weights_only=True, map_location="cpu")
+        changed = [k for k in config if k not in FREE_TO_CHANGE and config[k] != saved["config"][k]]
+        if changed:
+            raise ValueError(f"cannot resume with different settings: {', '.join(changed)}")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         step, history, earlier_seconds = saved["step"], saved["history"], saved["seconds"]

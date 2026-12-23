@@ -50,13 +50,38 @@ def test_evaluating_more_often_does_not_change_training(tmp_path):
     assert same(weights(tmp_path / "a"), weights(tmp_path / "b"))
 
 
-def test_micro_batches_add_up_to_the_full_batch(tmp_path):
-    # Dropout draws different masks for different batch shapes, so switch it off.
-    config = {**CONFIG, "model": {**CONFIG["model"], "dropout": 0.0}, "max_steps": 1}
+def test_micro_batches_add_up_to_the_full_batch(tmp_path, monkeypatch):
+    # Plain gradient descent exposes a wrongly scaled gradient; Adam's first step
+    # hides it. Dropout masks depend on the batch shape, so dropout is off.
+    sgd = lambda parameters, lr: torch.optim.SGD(parameters, lr=lr)  # noqa: E731
+    monkeypatch.setattr(torch.optim, "AdamW", sgd)
+    config = {**CONFIG, "model": {**CONFIG["model"], "dropout": 0.0}, "max_steps": 1, "learning_rate": 1.0}
     train({**config, "micro_batches": 1}, tmp_path / "one", TEXT, device="cpu")
     train({**config, "micro_batches": 4}, tmp_path / "four", TEXT, device="cpu")
     one, four = weights(tmp_path / "one"), weights(tmp_path / "four")
-    assert all(torch.allclose(one[k], four[k], atol=1e-5) for k in one)
+    assert all(torch.allclose(one[k], four[k], atol=1e-6) for k in one)
+
+
+def test_logged_losses_match_a_separate_calculation(tmp_path):
+    text = TEXT + "a different ending for the last part, so the two losses differ. " * 3
+    train(CONFIG, tmp_path / "run", text, device="cpu")
+    logged = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"][-1]
+    model, vocab = load_model(tmp_path / "run" / "checkpoint.pt", "cpu")
+    tokens, cut = vocab.encode(text), int(0.9 * len(text))
+    for part, key in ((tokens[:cut], "train_loss"), (tokens[cut:], "val_loss")):
+        total = 0.0
+        for start in range(0, len(part) - 1, 16):
+            window = part[start : start + 17]
+            log_probs = model(window[None, :-1])[0][0].log_softmax(-1)
+            total -= sum(log_probs[t, c].item() for t, c in enumerate(window[1:].tolist()))
+        assert logged[key] == pytest.approx(total / (len(part) - 1), abs=1e-4)
+    assert abs(logged["train_loss"] - logged["val_loss"]) > 0.01
+
+
+def test_configured_learning_rate_is_used(tmp_path):
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu")
+    saved = torch.load(tmp_path / "run" / "checkpoint.pt", weights_only=True)
+    assert saved["optimizer"]["param_groups"][0]["lr"] == CONFIG["learning_rate"]
 
 
 def test_training_lowers_the_loss(tmp_path):
@@ -76,6 +101,18 @@ def test_existing_run_is_not_overwritten(tmp_path):
     train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
     with pytest.raises(FileExistsError, match="--resume"):
         train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
+
+
+def test_resuming_with_different_settings_is_rejected(tmp_path):
+    # Otherwise the saved settings would not describe how the model was trained.
+    train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
+    with pytest.raises(ValueError, match="learning_rate"):
+        train({**CONFIG, "learning_rate": 0.5}, tmp_path / "run", TEXT, device="cpu", resume=True)
+
+
+def test_resuming_without_a_checkpoint_gives_a_clear_error(tmp_path):
+    with pytest.raises(FileNotFoundError, match="nothing to resume"):
+        train(CONFIG, tmp_path / "run", TEXT, device="cpu", resume=True)
 
 
 def test_uneven_micro_batches_are_rejected(tmp_path):

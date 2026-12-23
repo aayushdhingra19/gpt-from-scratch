@@ -84,7 +84,10 @@ def main():
     args = parser.parse_args()
     if args.run:
         plot_loss(args.run)
-        plot_context(args.run)
+        if (args.run / "evaluation.json").exists():
+            plot_context(args.run)
+        else:
+            print("no evaluation.json yet: run gpt.evaluate to get the context figure")
     if args.stages:
         plot_stages(args.stages)
 

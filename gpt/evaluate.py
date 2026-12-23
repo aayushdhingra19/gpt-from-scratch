@@ -13,24 +13,28 @@ SAMPLE_LENGTH = 10_000
 
 
 @torch.no_grad()
-def split_losses(model, tokens, block_size, device, batch_size=64):
+def window_losses(model, windows, device, batch_size=64):
+    """Loss of each prediction in windows (N, T + 1). In the result (N, T),
+    column t holds the predictions made from t + 1 characters of context."""
+    losses = []
+    for batch in windows.split(batch_size):
+        logits, _ = model(batch[:, :-1].to(device))
+        targets = batch[:, 1:].to(device)
+        losses.append(F.cross_entropy(logits.transpose(1, 2), targets, reduction="none").cpu())
+    return torch.cat(losses)
+
+
+def split_losses(model, tokens, block_size, device):
     """Loss of every character after the first, each predicted exactly once.
 
-    The text is cut into back-to-back windows of block_size. Returns a tensor
-    (windows, block_size), where column t holds predictions made from t + 1
-    characters of context, and a second one for the shorter window at the end.
+    The text is cut into back-to-back windows of block_size. Returns their losses
+    and those of the shorter window left at the end.
     """
-
-    def losses(x, y):
-        logits, _ = model(x.to(device))
-        return F.cross_entropy(logits.transpose(1, 2), y.to(device), reduction="none").cpu()
-
-    n = (len(tokens) - 1) // block_size
-    x = tokens[: n * block_size].view(n, block_size)
-    y = tokens[1 : n * block_size + 1].view(n, block_size)
-    full = torch.cat([losses(a, b) for a, b in zip(x.split(batch_size), y.split(batch_size))])
-    rest = tokens[n * block_size :]
-    tail = losses(rest[None, :-1], rest[None, 1:]) if len(rest) > 1 else torch.empty(1, 0)
+    # Neighbouring windows share one character: the last target of one is the
+    # first input of the next.
+    full = window_losses(model, tokens.unfold(0, block_size + 1, block_size), device)
+    rest = tokens[len(full) * block_size :]
+    tail = window_losses(model, rest[None], device) if len(rest) > 1 else torch.empty(1, 0)
     return full, tail
 
 
@@ -39,6 +43,14 @@ def mean_loss(model, tokens, block_size, device):
     batches, this has no sampling noise."""
     full, tail = split_losses(model, tokens, block_size, device)
     return torch.cat([full.flatten(), tail.flatten()]).double().mean().item()
+
+
+def context_losses(model, tokens, block_size, device, stride):
+    """Average loss for 1, 2, ..., block_size characters of context, and its
+    standard error. Windows start every `stride` characters and overlap, which
+    gives many more predictions per context length than back-to-back windows."""
+    losses = window_losses(model, tokens.unfold(0, block_size + 1, stride), device)
+    return losses.mean(0), losses.std(0) / len(losses) ** 0.5
 
 
 @torch.no_grad()
@@ -79,7 +91,7 @@ def main():
     train, val = data.split(vocab.encode(text))
     train_text, val_text = data.split(text)
 
-    full, _ = split_losses(model, val, block_size, args.device)
+    by_context, error = context_losses(model, val, block_size, args.device, stride=16)
     sample = generate_text(model, vocab, "\n", SAMPLE_LENGTH, seed=1337)[1:]
     # The same measurement on real text the model never saw, for comparison.
     held_out = [
@@ -91,16 +103,18 @@ def main():
         "train_loss": mean_loss(model, train, block_size, args.device),
         "val_loss": mean_loss(model, val, block_size, args.device),
         "val_loss_lecture_estimate": random_batch_loss(model, val, block_size, args.device),
-        "val_loss_by_context_length": full.double().mean(0).tolist(),
+        "val_loss_by_context_length": by_context.tolist(),
+        "standard_error_by_context_length": error.tolist(),
         "longest_copied_passage": {"characters": len(copied), "text": copied},
         "longest_copied_passage_in_real_held_out_text": held_out,
     }
     (run / "evaluation.json").write_text(json.dumps(result, indent=2) + "\n")
     (run / "sample.txt").write_text(sample + "\n")
-    by_context = result["val_loss_by_context_length"]
     print(f"train loss {result['train_loss']:.4f}, validation loss {result['val_loss']:.4f}")
     print(f"validation loss, lecture's estimate: {result['val_loss_lecture_estimate']:.4f}")
-    print(f"with 1 character of context {by_context[0]:.4f}, with {block_size}: {by_context[-1]:.4f}")
+    for i in (0, -1):
+        length = range(1, block_size + 1)[i]
+        print(f"with {length} characters of context: {by_context[i]:.3f} +- {error[i]:.3f}")
     print(f"longest copied passage: {len(copied)} characters; real held-out text: {held_out}")
     print(f"wrote {run}/evaluation.json and {run}/sample.txt")
 

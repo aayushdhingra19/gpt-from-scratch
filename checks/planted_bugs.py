@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUGS = [
     # description, file, correct code, buggy code
     ("mask lets each token see the next one", "model.py", ".triu(1)", ".triu(2)"),
-    ("mask hides the token itself", "model.py", "self.future[:T, :T]", "self.future[:T, :T].roll(-1, 1)"),
+    ("mask hides the token itself", "model.py", ".triu(1)", ".triu(1) | (torch.eye(block_size).bool() & (torch.arange(block_size) > 0))"),
     ("scores scaled by width, not head size", "model.py", "/ S**0.5", "/ C**0.5"),
     ("scores not scaled", "model.py", " / S**0.5", ""),
     ("softmax over the wrong axis", "model.py", "F.softmax(scores, dim=-1)", "F.softmax(scores, dim=-2)"),
@@ -25,6 +25,9 @@ BUGS = [
     ("layer norm uses n - 1", "model.py", "correction=0", "correction=1"),
     ("position embedding missing", "model.py", " + self.position_embedding.weight[:T]", ""),
     ("attention residual missing", "model.py", "x = x + self.attention", "x = self.attention"),
+    ("feed-forward residual missing", "model.py", "x = x + self.feed_forward", "x = self.feed_forward"),
+    ("no nonlinearity", "model.py", "nn.ReLU()", "nn.Identity()"),
+    ("no dropout on attention weights", "model.py", "self.weight_dropout(F.softmax(scores, dim=-1))", "F.softmax(scores, dim=-1)"),
     ("default initialisation", "model.py", "self.apply(self._init_weights)", "pass"),
     ("generation keeps the oldest context", "model.py", "idx[:, -self.config.block_size :]", "idx[:, : self.config.block_size]"),
     ("generation always takes the likeliest", "model.py", "torch.multinomial(probs, 1)", "probs.argmax(-1, keepdim=True)"),
@@ -38,14 +41,16 @@ BUGS = [
     ("gradients never cleared", "train.py", "optimizer.zero_grad(set_to_none=True)", "pass"),
     ("optimizer state lost on resume", "train.py", 'optimizer.load_state_dict(saved["optimizer"])', "pass"),
     ("random state lost on resume", "train.py", 'set_rng_state(saved["rng"], device, batches)', "pass"),
+    ("validation loss computed on training text", "train.py", "mean_loss(model, val_tokens", "mean_loss(model, train_tokens"),
+    ("configured learning rate ignored", "train.py", 'lr=config["learning_rate"]', "lr=1e-2"),
     ("dropout on while sampling", "sample.py", ".eval(), vocab", ", vocab"),
+    ("windows averaged instead of characters", "evaluate.py", "torch.cat([full.flatten(), tail.flatten()]).double().mean()", "((full.mean() + tail.mean()) / 2)"),
     ("evaluation drops the final window", "evaluate.py", "if len(rest) > 1", "if False"),
 ]
 
 
-def survives(bug):
-    """True if every test still passes with the bug in place."""
-    _, file, correct, buggy = bug
+def tests_pass(file, correct, buggy):
+    """Run the tests on a copy of the project in which `correct` became `buggy`."""
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder)
         for name in ("gpt", "tests", "data"):
@@ -64,8 +69,11 @@ def survives(bug):
 
 
 if __name__ == "__main__":
+    # Without this, a broken copy would make every bug look caught.
+    assert tests_pass("model.py", ".triu(1)", ".triu(1)"), "tests fail on the correct code"
+    print("passes  correct code")
     with ThreadPoolExecutor(4) as pool:
-        outcomes = list(pool.map(survives, BUGS))
+        outcomes = list(pool.map(lambda bug: tests_pass(*bug[1:]), BUGS))
     for (description, file, *_), survived in zip(BUGS, outcomes):
         print(f"{'MISSED' if survived else 'caught'}  {file:12} {description}")
     print(f"{outcomes.count(False)} of {len(BUGS)} planted bugs caught")

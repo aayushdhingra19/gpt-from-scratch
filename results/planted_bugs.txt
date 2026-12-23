@@ -1,3 +1,4 @@
+passes  correct code
 caught  model.py     mask lets each token see the next one
 caught  model.py     mask hides the token itself
 caught  model.py     scores scaled by width, not head size
@@ -7,6 +8,9 @@ caught  model.py     heads scrambled when joined
 caught  model.py     layer norm uses n - 1
 caught  model.py     position embedding missing
 caught  model.py     attention residual missing
+caught  model.py     feed-forward residual missing
+caught  model.py     no nonlinearity
+caught  model.py     no dropout on attention weights
 caught  model.py     default initialisation
 caught  model.py     generation keeps the oldest context
 caught  model.py     generation always takes the likeliest
@@ -20,6 +24,9 @@ caught  train.py     micro-batch gradients not averaged
 caught  train.py     gradients never cleared
 caught  train.py     optimizer state lost on resume
 caught  train.py     random state lost on resume
+caught  train.py     validation loss computed on training text
+caught  train.py     configured learning rate ignored
 caught  sample.py    dropout on while sampling
+caught  evaluate.py  windows averaged instead of characters
 caught  evaluate.py  evaluation drops the final window
-24 of 24 planted bugs caught
+30 of 30 planted bugs caught

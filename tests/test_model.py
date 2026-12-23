@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from gpt.model import GPT, Attention, GPTConfig, LayerNorm
+from gpt.model import GPT, Attention, Block, FeedForward, GPTConfig, LayerNorm
 
 SMALL = GPTConfig(vocab_size=11, block_size=8, n_embd=24, n_head=3, n_layer=2, dropout=0.0)
 LECTURE = GPTConfig(vocab_size=65, block_size=256, n_embd=384, n_head=6, n_layer=6, dropout=0.2)
@@ -82,9 +82,44 @@ def test_parameter_count_matches_the_companion_model():
 
 
 def test_untrained_model_starts_near_a_uniform_guess():
+    # About 0.08 above ln 65 is expected; see checks/untrained_loss.py.
     idx = torch.randint(65, (4, 257))
     _, loss = GPT(LECTURE).eval()(idx[:, :-1], idx[:, 1:])
-    assert abs(loss.item() - math.log(65)) < 0.1
+    assert abs(loss.item() - math.log(65)) < 0.25
+
+
+def test_initial_weights_are_small_and_biases_zero():
+    model = GPT(LECTURE)
+    for module in model.modules():
+        if isinstance(module, (torch.nn.Linear, torch.nn.Embedding)):
+            assert module.weight.std().item() == pytest.approx(0.02, rel=0.05)
+        if isinstance(module, torch.nn.Linear) and module.bias is not None:
+            assert not module.bias.any()
+
+
+def test_both_parts_of_a_block_add_to_their_input():
+    # With both output layers silenced, only the residual paths are left.
+    block, x = Block(24, 3, 8, dropout=0.0), torch.randn(2, 8, 24)
+    for layer in (block.attention.proj, block.feed_forward.net[2]):
+        torch.nn.init.zeros_(layer.weight)
+        torch.nn.init.zeros_(layer.bias)
+    assert torch.equal(block(x), x)
+
+
+def test_feed_forward_matches_the_formula():
+    layer, x = FeedForward(24, dropout=0.0), torch.randn(2, 8, 24)
+    first, second = layer.net[0], layer.net[2]
+    hidden = (x @ first.weight.T + first.bias).clamp(min=0)
+    assert hidden.shape[-1] == 4 * 24
+    assert torch.allclose(layer(x), hidden @ second.weight.T + second.bias, atol=1e-5)
+
+
+@pytest.mark.parametrize("silenced", ["weight_dropout", "output_dropout"])
+def test_attention_drops_both_weights_and_outputs(silenced):
+    attention = Attention(24, 3, 8, dropout=0.5)
+    setattr(attention, silenced, torch.nn.Identity())  # leaves only the other one
+    x = torch.randn(2, 8, 24)
+    assert not torch.equal(attention(x), attention(x))
 
 
 def test_loss_is_the_mean_negative_log_probability_of_the_targets():

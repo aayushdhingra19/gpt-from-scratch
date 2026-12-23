@@ -32,9 +32,10 @@ trained on Tiny Shakespeare, that generates Shakespeare-like text.
 | The notebook's hand-written layer norm uses the sample variance (divides by *n*−1). | The Layer Normalization paper and PyTorch's `nn.LayerNorm` divide by *n*. | Divides by *n*, and tests against `nn.LayerNorm`. |
 | The lecture calls the dataset "all of Shakespeare". | The char-rnn README calls it "a subset of works of Shakespeare". | Described as a subset. |
 | The lecture dates GPT-2 to 2017, hedged with "if I recall correctly". | The GPT-2 paper is from 2019. | Uses 2019. |
-| The lecture says residual blocks start out contributing very little. | True of GPT-2, which scales residual weights by 1/√N at the start. Neither the lecture code nor the companion code does this. | Uses the companion code's initialisation (normal, std 0.02, zero biases) so results are comparable, and does not claim the GPT-2 scaling. |
+| The lecture says residual blocks start out contributing very little. | True of GPT-2, which scales residual weights by 1/√N at the start. Neither the lecture code nor the companion code does this. | Uses the companion code's current initialisation (normal, std 0.02, zero biases) and does not claim the GPT-2 scaling. |
 | The original paper normalises after each sub-layer; the lecture normalises before. | The lecture says so itself. GPT-2 also normalises before. | Normalises before, plus one final layer norm. |
-| Two reference losses exist: 1.48 (lecture) and 1.4697 (nanoGPT README). | nanoGPT uses another learning-rate schedule, GELU and weight tying, and reports its *best* checkpoint. | Compares with 1.48, the same setup, and reports the *final* step. |
+| Two reference losses exist: 1.48 (lecture) and 1.4697 (nanoGPT README). | nanoGPT uses another learning-rate schedule, GELU and weight tying, and reports its *best* checkpoint. | Compares with 1.48, the closer setup, and reports the *final* step. |
+| The model behind the lecture's 1.48 is not the companion repo's current model. | The first committed `gpt.py` (`3fdc1ea`) uses PyTorch's default initialisation and scales attention by √384. The repo corrected the scaling (`988848a`) and the initialisation (`d38c865`) after the video. | Uses both corrections. All other settings match, so 1.48 is a close reference, not an identical setup. The effect of the two corrections was not measured. |
 
 ## Scope
 
@@ -94,4 +95,13 @@ full run accumulates gradients over two halves.
 
 ## Changes
 
-None so far.
+No criterion was changed. Two things were learned later:
+
+- **C5 was set too tight.** It assumed an untrained loss of almost exactly ln 65. The
+  chosen initialisation gives logits with variance 384 × 0.02² ≈ 0.15, which adds about
+  0.08 on average, and up to 0.18 depending on the seed
+  ([measurement](results/untrained_loss.txt)). The criterion stays as written and is
+  reported as not met. The unit test uses a limit of 0.25 and checks the initial weights directly.
+- An independent review after the first version found that the 1.48 comparison was not an
+  identical setup, that resuming with changed settings was silently accepted, and that several
+  plausible bugs would have passed the tests. The table above, the code and the tests were corrected.
