@@ -123,9 +123,10 @@ quotes. (As in the full model, attention is scaled by the head size, which the l
 A language model with a bug often still trains and prints convincing text, so the
 checks target that kind of mistake.
 
-- **Same function as the lecture's companion code (current version).** With identical weights and
-  dropout off, losses, logits and gradients agree to within 1e-14 in double precision
-  ([output](results/companion_comparison.txt)).
+- **Trains like the lecture's code.** Starting from identical weights with dropout off, this model and the
+  current companion model agree to about 1e-13 after ten optimizer steps in double precision.
+  With this project's trained weights loaded, the companion model also gives the same
+  validation loss ([output](results/companion_comparison.txt)).
 - **The tests catch real bugs.** 30 bugs were planted one at a time, such as a mask that
   leaks the next character or a softmax over the wrong axis. The tests catch all 30
   ([list](results/planted_bugs.txt)). An early version of the tests missed some of
