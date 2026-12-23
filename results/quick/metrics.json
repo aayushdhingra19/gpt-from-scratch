@@ -1,0 +1,56 @@
+{
+  "config": {
+    "model": {
+      "block_size": 64,
+      "n_embd": 128,
+      "n_head": 4,
+      "n_layer": 4,
+      "dropout": 0.0
+    },
+    "batch_size": 32,
+    "micro_batches": 1,
+    "learning_rate": 0.001,
+    "max_steps": 1000,
+    "eval_interval": 250,
+    "seed": 1337
+  },
+  "environment": {
+    "device": "mps",
+    "chip": "Apple M3",
+    "platform": "macOS-27.3-arm64-arm-64bit",
+    "python": "3.12.3",
+    "torch": "2.16.0"
+  },
+  "history": [
+    {
+      "step": 0,
+      "train_loss": 4.22114428918399,
+      "val_loss": 4.221657667968108,
+      "seconds": 4.0
+    },
+    {
+      "step": 250,
+      "train_loss": 2.1644854273299905,
+      "val_loss": 2.192504944894348,
+      "seconds": 11.2
+    },
+    {
+      "step": 500,
+      "train_loss": 1.836359987312776,
+      "val_loss": 1.947260888681273,
+      "seconds": 18.2
+    },
+    {
+      "step": 750,
+      "train_loss": 1.6847165292411002,
+      "val_loss": 1.8345319489691454,
+      "seconds": 25.2
+    },
+    {
+      "step": 1000,
+      "train_loss": 1.6148141678941483,
+      "val_loss": 1.7847110577254746,
+      "seconds": 32.2
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+caught  model.py     mask lets each token see the next one
+caught  model.py     mask hides the token itself
+caught  model.py     scores scaled by width, not head size
+caught  model.py     scores not scaled
+caught  model.py     softmax over the wrong axis
+caught  model.py     heads scrambled when joined
+caught  model.py     layer norm uses n - 1
+caught  model.py     position embedding missing
+caught  model.py     attention residual missing
+caught  model.py     default initialisation
+caught  model.py     generation keeps the oldest context
+caught  model.py     generation always takes the likeliest
+caught  model.py     generation reads the first position
+caught  data.py      targets not shifted
+caught  data.py      last window can never be drawn
+caught  train.py     training on all data
+caught  train.py     dropout on while evaluating
+caught  train.py     dropout off after the first evaluation
+caught  train.py     micro-batch gradients not averaged
+caught  train.py     gradients never cleared
+caught  train.py     optimizer state lost on resume
+caught  train.py     random state lost on resume
+caught  sample.py    dropout on while sampling
+caught  evaluate.py  evaluation drops the final window
+24 of 24 planted bugs caught

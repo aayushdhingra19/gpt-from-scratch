@@ -1,0 +1,4 @@
+parameters: ours 10,788,929, theirs 10,788,929
+loss: ours 4.236599285865, theirs 4.236599285865
+largest logit difference: 3.4e-15 (largest logit 1.59)
+largest gradient difference: 9.7e-17 (largest gradient 0.08)
