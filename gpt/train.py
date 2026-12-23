@@ -1,0 +1,164 @@
+"""Train a GPT, saving a checkpoint at every evaluation so a run can resume."""
+
+import argparse
+import json
+import os
+import platform
+import subprocess
+import time
+from pathlib import Path
+
+import torch
+
+from gpt import data
+from gpt.evaluate import mean_loss
+from gpt.model import GPT, GPTConfig
+
+
+def available_devices():
+    """Usable devices, slowest first."""
+    devices = ["cpu"]
+    if torch.backends.mps.is_available():
+        devices.append("mps")
+    if torch.cuda.is_available():
+        devices.append("cuda")
+    return devices
+
+
+def get_rng_state(device, batches):
+    """Everything random: batch choice, and dropout on the CPU or the GPU."""
+    state = {"batches": batches.get_state(), "cpu": torch.get_rng_state()}
+    if device != "cpu":
+        state["gpu"] = getattr(torch, device).get_rng_state()
+    return state
+
+
+def set_rng_state(state, device, batches):
+    batches.set_state(state["batches"])
+    torch.set_rng_state(state["cpu"])
+    if device != "cpu" and "gpu" in state:
+        getattr(torch, device).set_rng_state(state["gpu"])
+
+
+def environment(device):
+    chip = platform.processor()
+    if platform.system() == "Darwin":
+        command = ["sysctl", "-n", "machdep.cpu.brand_string"]
+        chip = subprocess.run(command, capture_output=True, text=True).stdout.strip()
+    return {
+        "device": device,
+        "chip": chip,
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+    }
+
+
+def write_atomically(path, write):
+    """Write to a temporary file, then swap it in: a crash cannot leave half a file."""
+    temporary = path.with_suffix(".tmp")
+    write(temporary)
+    os.replace(temporary, path)
+
+
+def train(config, out_dir, text, device, resume=False):
+    batch_size, micro_batches = config["batch_size"], config["micro_batches"]
+    if batch_size % micro_batches:
+        raise ValueError(f"batch_size={batch_size} is not divisible by micro_batches={micro_batches}")
+    out_dir = Path(out_dir)
+    checkpoint_path = out_dir / "checkpoint.pt"
+    if checkpoint_path.exists() and not resume:
+        raise FileExistsError(f"{checkpoint_path} exists; use --resume or another --out")
+
+    torch.manual_seed(config["seed"])
+    # Batches have their own generator, so nothing else can change their order.
+    batches = torch.Generator().manual_seed(config["seed"])
+    vocab = data.Vocabulary.from_text(text)
+    train_tokens, val_tokens = data.split(vocab.encode(text))
+    model_config = GPTConfig(vocab_size=len(vocab), **config["model"])
+    block_size = model_config.block_size
+    model = GPT(model_config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
+    step, history, earlier_seconds = 0, [], 0.0
+
+    if resume:
+        # Only tensors and plain values are loaded, never arbitrary code.
+        saved = torch.load(checkpoint_path, weights_only=True, map_location="cpu")
+        model.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        step, history, earlier_seconds = saved["step"], saved["history"], saved["seconds"]
+        set_rng_state(saved["rng"], device, batches)
+        print(f"resuming at step {step}")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"{sum(p.numel() for p in model.parameters()):,} parameters on {device}")
+    started = time.perf_counter()
+
+    def evaluate_and_save():
+        model.eval()  # dropout off
+        history.append(
+            {
+                "step": step,
+                "train_loss": mean_loss(model, train_tokens, block_size, device),
+                "val_loss": mean_loss(model, val_tokens, block_size, device),
+            }
+        )
+        model.train()
+        seconds = earlier_seconds + time.perf_counter() - started
+        history[-1]["seconds"] = round(seconds, 1)
+        checkpoint = {
+            "config": config,
+            "chars": vocab.chars,
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "step": step,
+            "history": history,
+            "seconds": seconds,
+            "rng": get_rng_state(device, batches),
+        }
+        write_atomically(checkpoint_path, lambda path: torch.save(checkpoint, path))
+        metrics = {"config": config, "environment": environment(device), "history": history}
+        write_atomically(
+            out_dir / "metrics.json",
+            lambda path: path.write_text(json.dumps(metrics, indent=2) + "\n"),
+        )
+        print(
+            f"step {step:5d}  train {history[-1]['train_loss']:.4f}  "
+            f"val {history[-1]['val_loss']:.4f}  {seconds / 60:.1f} min",
+            flush=True,
+        )
+
+    model.train()
+    if not history:
+        evaluate_and_save()
+    while step < config["max_steps"]:
+        x, y = data.sample_batch(train_tokens, batch_size, block_size, batches)
+        # Gradients of the micro-batches add up to the full batch's gradient
+        # while only one micro-batch at a time occupies GPU memory.
+        optimizer.zero_grad(set_to_none=True)
+        for part_x, part_y in zip(x.chunk(micro_batches), y.chunk(micro_batches)):
+            _, loss = model(part_x.to(device), part_y.to(device))
+            (loss / micro_batches).backward()
+        optimizer.step()
+        step += 1
+        if step % config["eval_interval"] == 0 or step == config["max_steps"]:
+            evaluate_and_save()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="configs/lecture.json")
+    parser.add_argument("--out", help="output folder (default: runs/<config name>)")
+    parser.add_argument("--resume", action="store_true", help="continue from the last checkpoint")
+    parser.add_argument("--max-steps", type=int, help="override the configured number of steps")
+    parser.add_argument("--device", default=available_devices()[-1])
+    args = parser.parse_args()
+    config = json.loads(Path(args.config).read_text())
+    if args.max_steps is not None:
+        config["max_steps"] = args.max_steps
+    out_dir = args.out or f"runs/{Path(args.config).stem}"
+    train(config, out_dir, data.load_text(), args.device, args.resume)
+
+
+if __name__ == "__main__":
+    main()

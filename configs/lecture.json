@@ -1,0 +1,9 @@
+{
+  "model": {"block_size": 256, "n_embd": 384, "n_head": 6, "n_layer": 6, "dropout": 0.2},
+  "batch_size": 64,
+  "micro_batches": 2,
+  "learning_rate": 3e-4,
+  "max_steps": 5000,
+  "eval_interval": 250,
+  "seed": 1337
+}
