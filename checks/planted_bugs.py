@@ -43,6 +43,7 @@ BUGS = [
     ("optimizer state lost on resume", "train.py", 'optimizer.load_state_dict(saved["optimizer"])', "pass"),
     ("random state lost on resume", "train.py", 'set_rng_state(saved["rng"], device, batches)', "pass"),
     ("validation loss computed on training text", "train.py", "mean_loss(model, val_tokens", "mean_loss(model, train_tokens"),
+    ("latest weights saved as the best", "train.py", 'if history[-1]["val_loss"] == min(h["val_loss"] for h in history):', "if True:"),
     ("configured learning rate ignored", "train.py", 'lr=config["learning_rate"]', "lr=1e-2"),
     ("dropout on while sampling", "sample.py", ".eval(), vocab", ", vocab"),
     ("windows averaged instead of characters", "evaluate.py", "torch.cat([full.flatten(), tail.flatten()]).double().mean()", "((full.mean() + tail.mean()) / 2)"),

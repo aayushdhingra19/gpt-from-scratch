@@ -26,8 +26,9 @@ caught  train.py     gradients never cleared
 caught  train.py     optimizer state lost on resume
 caught  train.py     random state lost on resume
 caught  train.py     validation loss computed on training text
+caught  train.py     latest weights saved as the best
 caught  train.py     configured learning rate ignored
 caught  sample.py    dropout on while sampling
 caught  evaluate.py  windows averaged instead of characters
 caught  evaluate.py  evaluation drops the final window
-31 of 31 planted bugs caught
+32 of 32 planted bugs caught

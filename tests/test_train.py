@@ -97,6 +97,21 @@ def test_validation_text_never_influences_the_weights(tmp_path):
     assert same(weights(tmp_path / "a"), weights(tmp_path / "b"))
 
 
+def test_best_weights_are_those_with_the_lowest_validation_loss(tmp_path):
+    # A partly similar ending: its loss first falls, then rises with overfitting.
+    text = "abcdefgh" * 450 + "abcdeahf" * 50
+    config = {**CONFIG, "max_steps": 40, "eval_interval": 5, "learning_rate": 3e-3}
+    train(config, tmp_path / "run", text, device="cpu")
+    history = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"]
+    lowest = min(history, key=lambda h: h["val_loss"])
+    assert 0 < lowest["step"] < 40  # otherwise this test could not tell best from last
+
+    best = torch.load(tmp_path / "run" / "best.pt", weights_only=True)
+    assert best["step"] == lowest["step"]
+    train({**config, "max_steps": lowest["step"]}, tmp_path / "short", text, device="cpu")
+    assert same(best["model"], weights(tmp_path / "short"))
+
+
 def test_existing_run_is_not_overwritten(tmp_path):
     train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
     with pytest.raises(FileExistsError, match="--resume"):

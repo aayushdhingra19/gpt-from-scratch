@@ -4,8 +4,8 @@
     python -m checks.compare_with_companion data/ng-video-lecture --run runs/lecture
 
 It checks three things: one forward and backward pass, ten training steps, and
-(with --run) the validation loss of a trained checkpoint when the companion
-model computes it. This runs the part of gpt.py in that clone that defines the model.
+(with --run) the validation loss of the trained weights when the companion model
+computes it. This runs the part of gpt.py in that clone that defines the model.
 """
 
 import argparse
@@ -16,7 +16,7 @@ import torch
 
 from gpt.evaluate import mean_loss
 from gpt.model import GPT, GPTConfig
-from gpt.sample import load_model
+from gpt.sample import WEIGHTS, load_model
 
 
 def load_companion(folder):
@@ -100,9 +100,9 @@ def compare_steps(companion):
 
 
 @torch.no_grad()
-def compare_trained_model(companion, run):
+def compare_trained_model(companion, path):
     """Let the companion's model and split judge our trained weights."""
-    ours, _ = load_model(run / "checkpoint.pt", "cpu")
+    ours, _ = load_model(path, "cpu")
     theirs = companion["GPTLanguageModel"]().eval()
     for mine, parts in matching_parameters(ours, theirs):
         for source, target in zip(mine.split([len(p) for p in parts]), parts):
@@ -115,7 +115,7 @@ def compare_trained_model(companion, run):
         total += theirs(x, y)[1].item() * y.shape[1]
     judged = total / (len(val) - 1)
     measured = mean_loss(ours, val, 256, "cpu")
-    print(f"validation loss of {run}: companion model {judged:.6f}, this project {measured:.6f}")
+    print(f"validation loss of {path}: companion model {judged:.6f}, this project {measured:.6f}")
     assert math.isclose(judged, measured, abs_tol=1e-5)
 
 
@@ -127,4 +127,5 @@ if __name__ == "__main__":
     companion = load_companion(args.folder)
     compare_steps(companion)
     if args.run:
-        compare_trained_model(companion, args.run)
+        for file in WEIGHTS.values():
+            compare_trained_model(companion, args.run / file)

@@ -5,7 +5,11 @@ import argparse
 import torch
 
 from gpt.data import Vocabulary
-from gpt.model import GPT, GPTConfig
+from gpt.model import GPT, GPTConfig, available_devices
+
+
+# The two sets of weights every training run leaves behind.
+WEIGHTS = {"best": "best.pt", "final": "checkpoint.pt"}
 
 
 def load_model(path, device):
@@ -28,16 +32,17 @@ def generate_text(model, vocab, prompt, length, seed):
 
 
 def main():
-    from gpt.train import available_devices
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", default="runs/lecture", help="training output folder")
+    parser.add_argument(
+        "--weights", choices=WEIGHTS, default="best", help="lowest validation loss, or last step"
+    )
     parser.add_argument("--prompt", default="\n", help="text to continue (default: a newline)")
     parser.add_argument("--length", type=int, default=500, help="characters to generate")
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--device", default=available_devices()[-1])
     args = parser.parse_args()
-    model, vocab = load_model(f"{args.run}/checkpoint.pt", args.device)
+    model, vocab = load_model(f"{args.run}/{WEIGHTS[args.weights]}", args.device)
     print(generate_text(model, vocab, args.prompt, args.length, args.seed))
 
 

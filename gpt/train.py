@@ -1,4 +1,5 @@
-"""Train a GPT, saving a checkpoint at every evaluation so a run can resume."""
+"""Train a GPT. Every evaluation saves a checkpoint, so a run can resume, and the
+weights with the lowest validation loss so far are kept separately in best.pt."""
 
 import argparse
 import json
@@ -12,22 +13,12 @@ import torch
 
 from gpt import data
 from gpt.evaluate import mean_loss
-from gpt.model import GPT, GPTConfig
+from gpt.model import GPT, GPTConfig, available_devices
 
 
 # Settings that may change on resume without changing what is learned, apart
 # from how long training lasts and which dropout masks are drawn.
 FREE_TO_CHANGE = {"max_steps", "eval_interval", "micro_batches"}
-
-
-def available_devices():
-    """Usable devices, slowest first."""
-    devices = ["cpu"]
-    if torch.backends.mps.is_available():
-        devices.append("mps")
-    if torch.cuda.is_available():
-        devices.append("cuda")
-    return devices
 
 
 def get_rng_state(device, batches):
@@ -121,12 +112,17 @@ def train(config, out_dir, text, device, resume=False):
         model.train()
         seconds = earlier_seconds + time.perf_counter() - started
         history[-1]["seconds"] = round(seconds, 1)
-        checkpoint = {
+        weights = {
             "config": config,
             "chars": vocab.chars,
-            "model": model.state_dict(),
-            "optimizer": optimizer.state_dict(),
             "step": step,
+            "model": model.state_dict(),
+        }
+        if history[-1]["val_loss"] == min(h["val_loss"] for h in history):
+            write_atomically(out_dir / "best.pt", lambda path: torch.save(weights, path))
+        checkpoint = {
+            **weights,
+            "optimizer": optimizer.state_dict(),
             "history": history,
             "seconds": seconds,
             "rng": get_rng_state(device, batches),

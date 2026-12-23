@@ -11,6 +11,16 @@ from torch import nn
 from torch.nn import functional as F
 
 
+def available_devices():
+    """Usable devices, slowest first."""
+    devices = ["cpu"]
+    if torch.backends.mps.is_available():
+        devices.append("mps")
+    if torch.cuda.is_available():
+        devices.append("cuda")
+    return devices
+
+
 @dataclass
 class GPTConfig:
     vocab_size: int

@@ -41,6 +41,15 @@ def plot_loss(run):
         losses = [h[key] for h in history]
         axes.plot(steps, losses, color=color, lw=2, marker="o", ms=4, label=name)
         axes.annotate(f"{losses[-1]:.2f}", (steps[-1], losses[-1]), (8, -3), textcoords="offset points")
+    best = min(history, key=lambda h: h["val_loss"])
+    axes.annotate(
+        f"best: {best['val_loss']:.3f} at step {best['step']}",
+        (best["step"], best["val_loss"]),
+        (0, 28),
+        textcoords="offset points",
+        ha="center",
+        arrowprops={"arrowstyle": "-", "color": MUTED},
+    )
     axes.axhline(LECTURE_FINAL_LOSS, color=MUTED, lw=1, ls=(0, (4, 4)), label="lecture, validation (1.48)")
     axes.set(xlabel="training step", ylabel="cross-entropy loss (nats per character)")
     axes.legend(frameon=False)
@@ -48,15 +57,19 @@ def plot_loss(run):
 
 
 def plot_context(run):
-    losses = json.loads((run / "evaluation.json").read_text())["val_loss_by_context_length"]
-    figure, axes = new_figure("Validation loss by how much earlier text the model can see")
-    lengths = range(1, len(losses) + 1)
-    axes.plot(lengths, losses, color=BLUE, lw=2)
-    axes.set_xscale("log", base=2)
-    ticks = [2**i for i in range(len(losses).bit_length())]
-    axes.set_xticks(ticks, [str(t) for t in ticks])
-    axes.annotate(f"{losses[0]:.2f}", (1, losses[0]), (8, 0), textcoords="offset points")
-    axes.set(xlabel="characters of context (log scale)", ylabel="loss (nats per character)")
+    by_context = json.loads((run / "evaluation.json").read_text())["best"]["loss_by_context_length"]
+    figure, axes = new_figure("Loss by how much earlier text the model can see (best weights)")
+    for name, color in (("training", BLUE), ("validation", ORANGE)):
+        losses = by_context[name]["loss"]
+        # Average within 1, 2, 3-4, 5-8, ... characters: single lengths are noisy.
+        edges = [0] + [2**i for i in range(len(losses).bit_length())]
+        means = [statistics.mean(losses[a:b]) for a, b in zip(edges, edges[1:])]
+        axes.plot(range(len(means)), means, color=color, lw=2, marker="o", ms=5, label=f"{name} text")
+        axes.annotate(f"{means[-1]:.2f}", (len(means) - 1, means[-1]), (8, -3), textcoords="offset points")
+    labels = [str(b) if b - a == 1 else f"{a + 1}-{b}" for a, b in zip(edges, edges[1:])]
+    axes.set_xticks(range(len(labels)), labels)
+    axes.set(xlabel="characters of context", ylabel="loss (nats per character)")
+    axes.legend(frameon=False)
     save(figure, run / "context.png")
 
 
