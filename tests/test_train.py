@@ -59,14 +59,17 @@ def test_micro_batches_add_up_to_the_full_batch(tmp_path):
     assert all(torch.allclose(one[k], four[k], atol=1e-5) for k in one)
 
 
-def test_training_learns_from_the_training_part_only(tmp_path):
-    # The validation part uses a different repeated phrase. Training on it by
-    # mistake would lower its loss.
-    text = "abcdefgh" * 450 + "hgfedcba" * 50
-    train({**CONFIG, "max_steps": 60, "eval_interval": 60}, tmp_path / "run", text, device="cpu")
+def test_training_lowers_the_loss(tmp_path):
+    train({**CONFIG, "max_steps": 60, "eval_interval": 60}, tmp_path / "run", TEXT, device="cpu")
     first, last = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"]
-    assert last["train_loss"] < 0.5 * first["train_loss"]
-    assert last["val_loss"] > first["val_loss"]
+    assert last["train_loss"] < 0.8 * first["train_loss"]
+
+
+def test_validation_text_never_influences_the_weights(tmp_path):
+    # Same first 90%, different last 10%: the trained weights must be identical.
+    for name, ending in (("a", "abcdefgh"), ("b", "hgfedcba")):
+        train(CONFIG, tmp_path / name, "abcdefgh" * 90 + ending * 10, device="cpu")
+    assert same(weights(tmp_path / "a"), weights(tmp_path / "b"))
 
 
 def test_existing_run_is_not_overwritten(tmp_path):

@@ -126,13 +126,13 @@ def test_generation_extends_the_prompt_past_the_context_length():
 
 
 def test_generation_samples_from_the_predicted_distribution():
-    # Always taking the most likely character, or reading the wrong position,
-    # would still look like text. Compare frequencies with the probabilities.
+    # Always taking the most likely character, reading the wrong position, or
+    # keeping the wrong end of a long prompt would still look like text.
     model = GPT(SMALL).eval()
     with torch.no_grad():
         model.lm_head.weight.mul_(40)  # make the distribution clearly uneven
-    prompt = tokens(batch=1, length=5)
-    expected = model(prompt)[0][0, -1].softmax(-1)
+    prompt = tokens(batch=1, length=12)  # longer than the context of 8
+    expected = model(prompt[:, -8:])[0][0, -1].softmax(-1)
     draws = model.generate(prompt.expand(20_000, -1), 1)[:, -1]
     observed = torch.bincount(draws, minlength=11) / 20_000
     assert expected.max() - expected.min() > 0.05
