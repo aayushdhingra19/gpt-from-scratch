@@ -110,6 +110,22 @@ def test_resuming_with_different_settings_is_rejected(tmp_path):
         train({**CONFIG, "learning_rate": 0.5}, tmp_path / "run", TEXT, device="cpu", resume=True)
 
 
+def test_a_setting_unknown_to_the_checkpoint_is_rejected(tmp_path):
+    train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
+    with pytest.raises(ValueError, match="weight_decay"):
+        train({**CONFIG, "weight_decay": 0.1}, tmp_path / "run", TEXT, device="cpu", resume=True)
+
+
+def test_resuming_restores_metrics_lost_in_a_crash(tmp_path):
+    # The checkpoint is written first, so a crash can leave metrics.json behind.
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu")
+    metrics = tmp_path / "run" / "metrics.json"
+    complete = json.loads(metrics.read_text())["history"]
+    metrics.write_text("{}")
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu", resume=True)
+    assert json.loads(metrics.read_text())["history"] == complete
+
+
 def test_resuming_without_a_checkpoint_gives_a_clear_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="nothing to resume"):
         train(CONFIG, tmp_path / "run", TEXT, device="cpu", resume=True)

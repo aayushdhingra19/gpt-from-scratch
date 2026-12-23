@@ -10,6 +10,10 @@ from torch.nn import functional as F
 from gpt import data
 
 SAMPLE_LENGTH = 10_000
+# The 90% cut falls inside The Taming of the Shrew, so the validation split begins
+# with the rest of a play the model has partly read. The Tempest, which starts
+# with these words, is completely new to it.
+TEMPEST_START = "Master:\nBoatswain!"
 
 
 @torch.no_grad()
@@ -30,9 +34,11 @@ def split_losses(model, tokens, block_size, device):
     The text is cut into back-to-back windows of block_size. Returns their losses
     and those of the shorter window left at the end.
     """
-    # Neighbouring windows share one character: the last target of one is the
-    # first input of the next.
-    full = window_losses(model, tokens.unfold(0, block_size + 1, block_size), device)
+    full = torch.empty(0, block_size)
+    if len(tokens) > block_size:
+        # Neighbouring windows share one character: the last target of one is the
+        # first input of the next.
+        full = window_losses(model, tokens.unfold(0, block_size + 1, block_size), device)
     rest = tokens[len(full) * block_size :]
     tail = window_losses(model, rest[None], device) if len(rest) > 1 else torch.empty(1, 0)
     return full, tail
@@ -47,8 +53,9 @@ def mean_loss(model, tokens, block_size, device):
 
 def context_losses(model, tokens, block_size, device, stride):
     """Average loss for 1, 2, ..., block_size characters of context, and its
-    standard error. Windows start every `stride` characters and overlap, which
-    gives many more predictions per context length than back-to-back windows."""
+    approximate standard error. Windows start every `stride` characters and overlap,
+    which gives many more predictions per context length than back-to-back windows.
+    The error treats predictions as independent, so the true one is somewhat larger."""
     losses = window_losses(model, tokens.unfold(0, block_size + 1, stride), device)
     return losses.mean(0), losses.std(0) / len(losses) ** 0.5
 
@@ -91,6 +98,7 @@ def main():
     train, val = data.split(vocab.encode(text))
     train_text, val_text = data.split(text)
 
+    tempest = val_text.index(TEMPEST_START)
     by_context, error = context_losses(model, val, block_size, args.device, stride=16)
     sample = generate_text(model, vocab, "\n", SAMPLE_LENGTH, seed=1337)[1:]
     # The same measurement on real text the model never saw, for comparison.
@@ -102,6 +110,9 @@ def main():
     result = {
         "train_loss": mean_loss(model, train, block_size, args.device),
         "val_loss": mean_loss(model, val, block_size, args.device),
+        "val_loss_play_partly_in_training": mean_loss(model, val[:tempest], block_size, args.device),
+        "val_loss_play_never_seen": mean_loss(model, val[tempest:], block_size, args.device),
+        "never_seen_share_of_validation": 1 - tempest / len(val),
         "val_loss_lecture_estimate": random_batch_loss(model, val, block_size, args.device),
         "val_loss_by_context_length": by_context.tolist(),
         "standard_error_by_context_length": error.tolist(),
@@ -112,6 +123,8 @@ def main():
     (run / "sample.txt").write_text(sample + "\n")
     print(f"train loss {result['train_loss']:.4f}, validation loss {result['val_loss']:.4f}")
     print(f"validation loss, lecture's estimate: {result['val_loss_lecture_estimate']:.4f}")
+    print(f"play partly in training: {result['val_loss_play_partly_in_training']:.4f}")
+    print(f"play never seen: {result['val_loss_play_never_seen']:.4f}")
     for i in (0, -1):
         length = range(1, block_size + 1)[i]
         print(f"with {length} characters of context: {by_context[i]:.3f} +- {error[i]:.3f}")

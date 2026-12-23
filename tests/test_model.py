@@ -114,6 +114,11 @@ def test_feed_forward_matches_the_formula():
     assert torch.allclose(layer(x), hidden @ second.weight.T + second.bias, atol=1e-5)
 
 
+def test_feed_forward_uses_dropout():
+    layer, x = FeedForward(24, dropout=0.5), torch.randn(2, 8, 24)
+    assert not torch.equal(layer(x), layer(x))
+
+
 @pytest.mark.parametrize("silenced", ["weight_dropout", "output_dropout"])
 def test_attention_drops_both_weights_and_outputs(silenced):
     attention = Attention(24, 3, 8, dropout=0.5)

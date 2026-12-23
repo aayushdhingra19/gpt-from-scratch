@@ -26,9 +26,11 @@ def train_briefly(config, steps=5):
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
     batches = torch.Generator().manual_seed(0)
     for _ in range(steps):
-        x = torch.randint(65, (config["batch_size"] // 2, 257), generator=batches).to("mps")
         optimizer.zero_grad()
-        model(x[:, :-1], x[:, 1:])[1].backward()
+        for _ in range(config["micro_batches"]):
+            size = config["batch_size"] // config["micro_batches"]
+            x = torch.randint(65, (size, 257), generator=batches).to("mps")
+            (model(x[:, :-1], x[:, 1:])[1] / config["micro_batches"]).backward()
         optimizer.step()
     return torch.cat([p.detach().flatten().cpu() for p in model.parameters()])
 
@@ -51,3 +53,4 @@ if __name__ == "__main__":
     config = json.loads(Path("configs/lecture.json").read_text())
     same = torch.equal(train_briefly(config), train_briefly(config))
     print(f"full-size model, 5 training steps twice, weights bit-identical: {same}")
+    assert same

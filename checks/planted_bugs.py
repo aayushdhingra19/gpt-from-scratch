@@ -23,6 +23,7 @@ BUGS = [
     ("softmax over the wrong axis", "model.py", "F.softmax(scores, dim=-1)", "F.softmax(scores, dim=-2)"),
     ("heads scrambled when joined", "model.py", "out.transpose(1, 2).reshape(B, T, C)", "out.reshape(B, T, C)"),
     ("layer norm uses n - 1", "model.py", "correction=0", "correction=1"),
+    ("no dropout after feed-forward", "model.py", "            nn.Dropout(dropout),\n        )", "        )"),
     ("position embedding missing", "model.py", " + self.position_embedding.weight[:T]", ""),
     ("attention residual missing", "model.py", "x = x + self.attention", "x = self.attention"),
     ("feed-forward residual missing", "model.py", "x = x + self.feed_forward", "x = self.feed_forward"),

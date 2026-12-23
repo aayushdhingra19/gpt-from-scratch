@@ -20,6 +20,12 @@ def test_every_character_after_the_first_is_scored_once():
     assert full.shape == (3, 8)
 
 
+def test_text_shorter_than_one_window_is_scored():
+    full, tail = split_losses(PredictsNext(), torch.arange(5), 8, "cpu")
+    assert (full.numel(), tail.numel()) == (0, 4)
+    assert mean_loss(PredictsNext(), torch.arange(5), 8, "cpu") < 1e-4
+
+
 def test_targets_are_aligned_with_predictions():
     full, tail = split_losses(PredictsNext(), torch.arange(30), 8, "cpu")
     assert max(full.max(), tail.max()) < 1e-4

@@ -6,6 +6,7 @@ caught  model.py     scores not scaled
 caught  model.py     softmax over the wrong axis
 caught  model.py     heads scrambled when joined
 caught  model.py     layer norm uses n - 1
+caught  model.py     no dropout after feed-forward
 caught  model.py     position embedding missing
 caught  model.py     attention residual missing
 caught  model.py     feed-forward residual missing
@@ -29,4 +30,4 @@ caught  train.py     configured learning rate ignored
 caught  sample.py    dropout on while sampling
 caught  evaluate.py  windows averaged instead of characters
 caught  evaluate.py  evaluation drops the final window
-30 of 30 planted bugs caught
+31 of 31 planted bugs caught

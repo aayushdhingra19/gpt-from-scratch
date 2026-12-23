@@ -127,8 +127,8 @@ checks target that kind of mistake.
   current companion model agree to about 1e-13 after ten optimizer steps in double precision.
   With this project's trained weights loaded, the companion model also gives the same
   validation loss ([output](results/companion_comparison.txt)).
-- **The tests catch real bugs.** 30 bugs were planted one at a time, such as a mask that
-  leaks the next character or a softmax over the wrong axis. The tests catch all 30
+- **The tests catch real bugs.** 31 bugs were planted one at a time, such as a mask that
+  leaks the next character or a softmax over the wrong axis. The tests catch all 31
   ([list](results/planted_bugs.txt)). An early version of the tests missed some of
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
@@ -149,7 +149,7 @@ written, and how each one turned out. It also covers where the sources disagree 
 - **Full size, not scaled down.** The lecture advises against training this on a MacBook.
   A timing test first showed that this Mac's GPU could finish it in a few hours.
 - **Loss over the whole split.** The lecture averages 200 random batches, which adds noise.
-  Here every validation character counts exactly once. The lecture's estimate is
+  Here every validation character after the first counts exactly once. The lecture's estimate is
   reported as well, for a like-for-like comparison.
 - **Final step, not best step.** Choosing the checkpoint with the lowest validation loss
   would make the result look slightly better than it is.
@@ -162,6 +162,9 @@ written, and how each one turned out. It also covers where the sources disagree 
 ## Limits
 
 - The output imitates the form of a play. It has no consistent meaning.
+- Most of the validation text is not completely new. The lecture's 90% cut falls inside *The Taming
+  of the Shrew*, so 69% of the validation split is the rest of a play the model has partly read. Its
+  loss there is @@VSEEN@@. On *The Tempest*, which it never saw, the loss is @@VNEW@@. The lecture uses the same split.
 - The full model was trained once, with one seed, so its run-to-run variation is unknown.
 - Repeated short runs were bit-identical on this machine. Other hardware or PyTorch
   versions will give slightly different numbers.

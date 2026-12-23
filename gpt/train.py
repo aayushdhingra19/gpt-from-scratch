@@ -91,7 +91,7 @@ def train(config, out_dir, text, device, resume=False):
     if resume:
         # Only tensors and plain values are loaded, never arbitrary code.
         saved = torch.load(checkpoint_path, weights_only=True, map_location="cpu")
-        changed = [k for k in config if k not in FREE_TO_CHANGE and config[k] != saved["config"][k]]
+        changed = [k for k in config if k not in FREE_TO_CHANGE and config[k] != saved["config"].get(k)]
         if changed:
             raise ValueError(f"cannot resume with different settings: {', '.join(changed)}")
         model.load_state_dict(saved["model"])
@@ -103,6 +103,11 @@ def train(config, out_dir, text, device, resume=False):
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"{sum(p.numel() for p in model.parameters()):,} parameters on {device}")
     started = time.perf_counter()
+
+    def write_metrics():
+        metrics = {"config": config, "environment": environment(device), "history": history}
+        content = json.dumps(metrics, indent=2) + "\n"
+        write_atomically(out_dir / "metrics.json", lambda path: path.write_text(content))
 
     def evaluate_and_save():
         model.eval()  # dropout off
@@ -127,11 +132,7 @@ def train(config, out_dir, text, device, resume=False):
             "rng": get_rng_state(device, batches),
         }
         write_atomically(checkpoint_path, lambda path: torch.save(checkpoint, path))
-        metrics = {"config": config, "environment": environment(device), "history": history}
-        write_atomically(
-            out_dir / "metrics.json",
-            lambda path: path.write_text(json.dumps(metrics, indent=2) + "\n"),
-        )
+        write_metrics()
         print(
             f"step {step:5d}  train {history[-1]['train_loss']:.4f}  "
             f"val {history[-1]['val_loss']:.4f}  {seconds / 60:.1f} min",
@@ -139,7 +140,9 @@ def train(config, out_dir, text, device, resume=False):
         )
 
     model.train()
-    if not history:
+    if history:
+        write_metrics()  # a crash right after a checkpoint may have left the file behind
+    else:
         evaluate_and_save()
     while step < config["max_steps"]:
         x, y = data.sample_batch(train_tokens, batch_size, block_size, batches)
