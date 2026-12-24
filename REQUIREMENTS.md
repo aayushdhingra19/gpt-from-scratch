@@ -110,7 +110,7 @@ full run accumulates gradients over two halves.
 | T4 | yes | 2.55 with one character, 1.48 with 256 (best weights); 2.53 and 1.57 (last step) ([results](results/lecture/evaluation.json)). The gain comes almost entirely from the first 8 characters. |
 | T5 | yes | 29 characters for the best weights and 31 for the last step; 19 to 31 for real held-out text ([results](results/lecture/evaluation.json)) |
 | R1 | yes | [Log](results/fresh_clone.txt) of the commands in a fresh clone, on the same laptop |
-| R2 | yes | Checked claim by claim; each links to its file or is stated in `results/` |
+| R2 | yes | Checked claim by claim. Exceptions: the running times of `gpt.evaluate`, the quick start and `gpt.lecture_steps`, which are rough guides |
 | R3 | yes | `git ls-files` contains only code, documents and small result files (under 0.6 MB) |
 
 ## Changes
@@ -122,7 +122,7 @@ No criterion was changed. This was learned along the way:
   0.08 on average, and up to 0.18 depending on the seed
   ([measurement](results/untrained_loss.txt)). The criterion stays as written and is
   reported as not met. The unit test uses a limit of 0.25 and checks the initial weights directly.
-- An independent review after the first version found that the 1.48 comparison was not an
+- A second review pass after the first version found that the 1.48 comparison was not an
   identical setup, that resuming with changed settings was silently accepted, and that several
   plausible bugs would have passed the tests. The table above, the code and the tests were corrected.
 - **Best weights added.** The plan was to report only the last step. The first full run overfitted after

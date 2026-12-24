@@ -16,7 +16,7 @@ base MacBook with an Apple M3 chip and 8 GB of memory in 1 hour 42 minutes.
 | Bigram table, counted from the training text | 2.48 |
 | **This model, best weights (step 3,250)** | **1.485** |
 | This model, last step (5,000) | 1.569 |
-| Quoted in the lecture, last step | 1.48 |
+| Quoted in the lecture | 1.48 |
 
 Loss is the average negative log-probability of the correct next character, so lower is
 better. At 1.485 the model gives the correct character a probability of about 0.23 (geometric
@@ -69,7 +69,7 @@ in both versions:
 |---|---|---|---|
 | Companion script as in the video ([log](results/companion_3fdc1ea.txt)) | 1.07 | 1.48 | 1.47 (step 4,500) |
 | Companion script, corrected ([log](results/companion_5220142.txt)) | 0.86 | 1.56 | 1.49 (step 2,000) |
-| This project | 0.87 | 1.57 | 1.49 (step 3,250) |
+| This project | 0.87 | 1.57 | 1.48 (step 3,250) |
 
 The video's version gives the lecture's number, and the corrected version behaves like this
 project. With the corrections the model learns faster, so it also starts to overfit earlier. Each
@@ -100,7 +100,7 @@ python -m gpt.train --config configs/quick.json
 python -m gpt.sample --run runs/quick --prompt "ROMEO:"
 ```
 
-**Full version**, the result above (on the M3, 1 hour 42 minutes for training and about 7 minutes for
+**Full version**, the result above (on the M3, 1 hour 42 minutes for training and about 8 minutes for
 `gpt.evaluate`):
 
 ```bash
@@ -117,7 +117,7 @@ A checkpoint is saved every 250 steps. If training is interrupted, continue with
 `python -m gpt.train --resume`. If memory runs out, raise `micro_batches` in
 the config: it uses less memory without changing the batch size.
 
-**The lecture's step-by-step models**, on the CPU:
+**The lecture's step-by-step models**, less than a minute on the M3's CPU:
 
 ```bash
 python -m gpt.lecture_steps
@@ -168,7 +168,7 @@ A language model with a bug often still trains and prints convincing text, so th
 checks target that kind of mistake.
 
 - **Trains like the lecture's code.** Starting from identical weights with dropout off, this model and the
-  current companion model agree to about 1e-13 after ten optimizer steps in double precision.
+  current companion model agree to within 1e-13 after ten optimizer steps in double precision.
   With this project's trained weights loaded, the companion model also gives the same
   validation loss ([output](results/companion_comparison.txt)).
 - **The tests catch real bugs.** 43 bugs were planted one at a time, such as a mask that
@@ -177,16 +177,17 @@ checks target that kind of mistake.
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
   uninterrupted one, on the CPU and on the Mac GPU.
-- **A fresh clone reproduces the saved numbers.** The commands above were run in a new clone on the same laptop. The
+- **A fresh clone reproduces the saved numbers.** The commands above were run in a new clone on the same laptop,
+  with the full training shortened to 6 steps. The
   quick run and the lecture stages matched `results/` exactly ([log](results/fresh_clone.txt)).
-- **A full run repeats exactly.** The 5,000-step training was run twice. All losses, weights and optimizer
-  states are bit for bit identical ([output](results/repeated_run.txt)).
+- **A full run repeats exactly.** The 5,000-step training was run twice. It took 2 hours 3 minutes and
+  1 hour 42 minutes, depending on what else the laptop was doing. All losses, weights and optimizer states are bit for bit identical ([output](results/repeated_run.txt)).
 - **Context helps, mostly nearby context.** On validation text the loss falls from 2.55 with one character
   of context to 1.54 with 5 to 8, and only to 1.47 with more than 128. On training text it falls much
   further, to 1.02 ([figure](results/lecture/context.png)). Distant characters do reach the model, but most of what it
   learned from them does not carry over to unfamiliar text.
 - **It does not copy long passages.** The longest passage a 10,000-character sample shares with the
-  training text is 29 characters, most of it a speaker's name. Real, held-out Shakespeare of the same length shares
+  training text is 29 characters, about half of it a speaker's name. Real, held-out Shakespeare of the same length shares
   19 to 31 ([data](results/lecture/evaluation.json)).
 
 The checks can be repeated with `python -m checks.planted_bugs`, `checks.untrained_loss`,
@@ -201,9 +202,9 @@ written, and how each one turned out. It also covers where the sources disagree 
 - **Full size, not scaled down.** The lecture advises against training this on a MacBook.
   A timing test first showed that this Mac's GPU could finish it in a few hours.
 - **Loss over the whole split.** The lecture averages 200 random batches, which adds noise.
-  Here every validation character after the first counts exactly once. The lecture's estimate is
-  reported as well, for a like-for-like comparison.
-- **Best and last weights are both reported.** The last step is what the lecture reports, so it is the
+  Here every validation character after the first counts exactly once. Measured the lecture's way, the
+  losses are 1.482 for the best weights and 1.565 for the last step.
+- **Best and last weights are both reported.** The last step is where the lecture's script stops, so it is the
   fair comparison. The best weights are the ones worth using.
 - **Embedding as a matrix product.** PyTorch's embedding lookup has a gradient that varies
   slightly between runs on Apple GPUs. Multiplying by one-hot vectors gives the
@@ -226,7 +227,8 @@ written, and how each one turned out. It also covers where the sources disagree 
 
 The model design, training settings and teaching sequence come from Andrej Karpathy's
 lecture and its [companion code](https://github.com/karpathy/ng-video-lecture) (MIT). The code
-here was written independently and checked against it. The dataset is Tiny Shakespeare from
+here was not copied from it, only checked against it. Handling all attention heads in one tensor follows an exercise from the
+lecture, whose suggested solution is in [nanoGPT](https://github.com/karpathy/nanoGPT) (MIT). The dataset is Tiny Shakespeare from
 [char-rnn](https://github.com/karpathy/char-rnn). The architecture is from
 [Attention Is All You Need](https://arxiv.org/abs/1706.03762) with the pre-norm layout of
 [GPT-2](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf).

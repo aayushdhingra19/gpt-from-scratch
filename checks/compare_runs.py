@@ -28,7 +28,9 @@ if __name__ == "__main__":
         "optimizer state": all(torch.equal(moments[0][k], moments[1][k]) for k in moments[0]),
         "random state": all(torch.equal(a["rng"][k], b["rng"][k]) for k in a["rng"]),
     }
+    minutes = " and ".join(f"{run['seconds'] / 60:.0f}" for run in (a, b))
     print(f"two separate runs of {a['step']:,} steps, {len(losses[0])} evaluations each")
+    print(f"they took {minutes} minutes")
     for name, identical in same.items():
         print(f"  {name}: {'identical' if identical else 'DIFFERENT'}")
     sys.exit(not all(same.values()))

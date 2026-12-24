@@ -156,9 +156,12 @@ class GPT(nn.Module):
     @torch.no_grad()
     def generate(self, idx, max_new_tokens):
         """Extend idx (B, T) by repeatedly sampling the next token."""
+        device, idx = idx.device, idx.cpu()
         for _ in range(max_new_tokens):
             context = idx[:, -self.config.block_size :]  # no positions beyond this
-            logits, _ = self(context)
+            logits, _ = self(context.to(device))
             probs = F.softmax(logits[:, -1], dim=-1)
-            idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)
-        return idx
+            # Fetching each token makes the CPU wait for the GPU. Otherwise thousands
+            # of steps queue up and can take several gigabytes of memory.
+            idx = torch.cat([idx, torch.multinomial(probs, 1).cpu()], dim=1)
+        return idx.to(device)
