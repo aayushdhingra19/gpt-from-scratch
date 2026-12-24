@@ -8,7 +8,7 @@ with an independent implementation, tests, and saved evidence for every result.
 ## Result
 
 The full-size model from the lecture (10.8 million parameters, 5,000 steps) was trained on a
-base MacBook with an Apple M3 chip and 8 GB of memory in @@TIME@@.
+base MacBook with an Apple M3 chip and 8 GB of memory in 1 hour 42 minutes.
 
 | | Validation loss |
 |---|---|
@@ -29,7 +29,27 @@ The beginning of a [10,000-character sample](results/lecture/sample_best.txt) fr
 weights, unedited:
 
 ```text
-@@SAMPLE@@
+That nature is coffended for this?
+
+PRINCE:
+This maid not I go to know;
+But doubt not dry no impatience accusation
+Upon the kingdom of the contraryment:
+His name comes the happy is fond escaped:
+And made him he hath drew'd omit for the rich
+For intents accept his conquest.
+
+CAMILLO:
+O, my lord!
+
+LEONTES:
+Good my lord, good sir!
+
+PAULINA:
+Why, then is this he will be re't.
+
+LEONTES:
+Perceive the sister bloody Paul's foul is coming.
 ```
 
 It has learned spelling, speaker names, line breaks and the rhythm of a play, but not meaning.
@@ -156,15 +176,18 @@ checks target that kind of mistake.
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
   uninterrupted one, on the CPU and on the Mac GPU.
-- **A full run repeats exactly.** @@REPEAT@@
-- **Context helps, up to a point.** On validation text the loss falls from @@C1@@ with one character of
-  context to @@C8@@ with 5 to 8, then stays about level. On training text it keeps falling, to
-  @@CT@@ ([figure](results/lecture/context.png)). So distant characters do reach the model, but what it learned
-  from them does not carry over to unfamiliar text.
-- **It does not copy long passages.** @@COPY@@
+- **A full run repeats exactly.** The 5,000-step training was run twice. All losses, weights and optimizer
+  states are bit for bit identical ([output](results/repeated_run.txt)).
+- **Context helps, mostly nearby context.** On validation text the loss falls from 2.55 with one character
+  of context to 1.54 with 5 to 8, and only to 1.47 with more than 128. On training text it falls much
+  further, to 1.02 ([figure](results/lecture/context.png)). Distant characters do reach the model, but most of what it
+  learned from them does not carry over to unfamiliar text.
+- **It does not copy long passages.** The longest passage a 10,000-character sample shares with the
+  training text is 29 characters, most of it a speaker's name. Real, held-out Shakespeare of the same length shares
+  19 to 31 ([data](results/lecture/evaluation.json)).
 
 The checks can be repeated with `python -m checks.planted_bugs`, `checks.untrained_loss`,
-`checks.gpu_repeatability` (Apple GPU) and `checks.compare_with_companion` (needs a clone of the companion code,
+`checks.gpu_repeatability` (Apple GPU), `checks.compare_runs` and `checks.compare_with_companion` (needs a clone of the companion code,
 see the file). `checks.run_companion` repeats the comparison under "Result".
 
 [REQUIREMENTS.md](REQUIREMENTS.md) lists the acceptance criteria, set before the code was
@@ -190,7 +213,7 @@ written, and how each one turned out. It also covers where the sources disagree 
 - The output imitates the form of a play. It has no consistent meaning.
 - Most of the validation text is not completely new. The lecture's 90% cut falls inside *The Taming
   of the Shrew*, so 69% of the validation split is the rest of a play the model has partly read. Its
-  loss there is @@VSEEN@@. On *The Tempest*, which it never saw, the loss is @@VNEW@@. The lecture uses the same split.
+  loss there (best weights) is 1.37. On *The Tempest*, which it never saw, the loss is 1.75. The lecture uses the same split.
 - The full model was trained with one seed, so how much the result depends on the seed is unknown.
 - Other hardware or PyTorch versions will give slightly different numbers.
 - There is no separate test set, as in the lecture. The validation split was used

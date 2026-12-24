@@ -15,9 +15,12 @@ from torch.nn import functional as F
 from gpt.model import GPT, GPTConfig
 
 
-def largest_difference(gradient, repeats=30):
-    results = [gradient() for _ in range(repeats)]
-    return max((r - results[0]).abs().max().item() for r in results)
+REPEATS = 100
+
+
+def largest_difference(gradient):
+    first = gradient()
+    return max((gradient() - first).abs().max().item() for _ in range(REPEATS))
 
 
 def train_briefly(config, steps=5):
@@ -37,9 +40,10 @@ def train_briefly(config, steps=5):
 
 if __name__ == "__main__":
     torch.manual_seed(0)
-    idx = torch.randint(65, (4, 16), device="mps")
-    signal = torch.randn(4, 16, 32, device="mps")
-    table = torch.randn(65, 32, device="mps", requires_grad=True)
+    # The size of one micro-batch of the full model.
+    idx = torch.randint(65, (32, 256), device="mps")
+    signal = torch.randn(32, 256, 384, device="mps")
+    table = torch.randn(65, 384, device="mps", requires_grad=True)
 
     def lookup():
         return torch.autograd.grad((F.embedding(idx, table) * signal).sum(), table)[0]
@@ -47,7 +51,7 @@ if __name__ == "__main__":
     def product():
         return torch.autograd.grad((F.one_hot(idx, 65).float() @ table * signal).sum(), table)[0]
 
-    print("largest difference between 30 repeats of the same gradient on the GPU")
+    print(f"largest difference between {REPEATS + 1} repeats of the same gradient on the GPU")
     print(f"  embedding lookup:       {largest_difference(lookup):.1e}")
     print(f"  one-hot matrix product: {largest_difference(product):.1e}")
     config = json.loads(Path("configs/lecture.json").read_text())

@@ -104,11 +104,11 @@ full run accumulates gradients over two halves.
 | C5 | **no** | The trained model started at 4.299 on training text, 0.125 above ln 65. Explained below. |
 | C6 | yes | `test_can_memorise_one_batch` |
 | C7 | yes | `test_resumed_run_is_identical_to_an_uninterrupted_one`, on CPU and Mac GPU |
-| T1 | yes | @@TIME@@ ([log](results/lecture/metrics.json)) |
+| T1 | yes | 1 hour 42 minutes ([log](results/lecture/metrics.json)) |
 | T2 | **no** | 1.569 at the last step. The best weights reach 1.485. Explained in the README under "Why it ends above the lecture's 1.48". |
 | T3 | yes | Largest gap 0.013 ([results](results/lecture_steps.json)) |
-| T4 | yes | @@T4@@ ([results](results/lecture/evaluation.json)). The gain comes almost entirely from the first 8 characters. |
-| T5 | yes | @@T5@@ |
+| T4 | yes | 2.55 with one character, 1.48 with 256 (best weights); 2.53 and 1.57 (last step) ([results](results/lecture/evaluation.json)). The gain comes almost entirely from the first 8 characters. |
+| T5 | yes | 29 characters for the best weights and 31 for the last step; 19 to 31 for real held-out text ([results](results/lecture/evaluation.json)) |
 | R1 | @@R1@@ | |
 | R2 | @@R2@@ | |
 | R3 | @@R3@@ | |

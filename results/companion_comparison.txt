@@ -1,4 +1,6 @@
 parameters: ours 10,788,929, theirs 10,788,929
-loss: ours 4.236599285865, theirs 4.236599285865
-largest logit difference: 3.4e-15 (largest logit 1.59)
-largest gradient difference: 9.7e-17 (largest gradient 0.08)
+same weights, largest logit difference 3.7e-15, gradient 4.4e-16
+loss at training step 10: ours 3.300455620451, theirs 3.300455620451
+largest weight difference after 10 AdamW steps: 2.7e-14
+validation loss of runs/lecture/best.pt: companion model 1.484980, this project 1.484980
+validation loss of runs/lecture/checkpoint.pt: companion model 1.568979, this project 1.568979

@@ -1,0 +1,6 @@
+two separate runs of 5,000 steps, 21 evaluations each
+  steps: identical
+  every logged loss: identical
+  all weights: identical
+  optimizer state: identical
+  random state: identical

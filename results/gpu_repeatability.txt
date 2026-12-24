@@ -1,0 +1,4 @@
+largest difference between 101 repeats of the same gradient on the GPU
+  embedding lookup:       1.5e-05
+  one-hot matrix product: 0.0e+00
+full-size model, 5 training steps twice, weights bit-identical: True
