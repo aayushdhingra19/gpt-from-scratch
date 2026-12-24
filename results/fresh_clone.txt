@@ -1,0 +1,91 @@
+Fresh clone of commit ae75986 on an Apple M3: the README's commands, with the full training shortened to 4 + 2 steps.
+Before these: git clone, venv, pip install, pytest (68 passed).
+
++ python -m gpt.train --config configs/quick.json
+816,705 parameters on mps
+step     0  train 4.2211  val 4.2217  0.0 min
+step   250  train 2.1645  val 2.1925  0.2 min
+step   500  train 1.8364  val 1.9473  0.3 min
+step   750  train 1.6847  val 1.8345  0.4 min
+step  1000  train 1.6148  val 1.7847  0.5 min
++ python -m gpt.sample --run runs/quick --prompt ROMEO:
+ROMEO:
+Hows patence! coftense in subde shall me I pruck.
+Thonough gose subject here devirty.
+
+RIAR MOMD:
+Bears castly
+Heirt his nurself your that on Shameller not not the
+cold Nather in then?
+
+DERBY:
+What not vergaved come fullo's o' for were the
+candiverd not the kinee that's both sins?
+
+JUHERS OF MIO:
+His not, gooded, that I must flatter,
+Seed not not in blike come.
+What! 'VinQ here you.
+
+LADY DUKE VINCENTIO:
+Why, that foub if you.
+
+CORIOHARK:
+That you to poppedy this kings thy trute. Fielight
+The e
++ python -m gpt.train --max-steps 4
+10,788,929 parameters on mps
+step     0  train 4.2994  val 4.3041  0.3 min
+step     4  train 3.3845  val 3.4242  0.8 min
++ python -m gpt.train --resume --max-steps 6
+resuming at step 4
+10,788,929 parameters on mps
+step     6  train 3.3581  val 3.4019  1.2 min
++ python -m gpt.evaluate
+best weights, step 6
+  training loss 3.3581
+  validation loss 3.4019, lecture's estimate 3.4006
+  play partly in training 3.4013, play never seen 3.4032
+  with 1 character of context 3.407, with 256: 3.411
+  longest copied passage: 6 characters
+final weights, step 6
+  training loss 3.3581
+  validation loss 3.4019, lecture's estimate 3.4006
+  play partly in training 3.4013, play never seen 3.4032
+  with 1 character of context 3.407, with 256: 3.411
+  longest copied passage: 6 characters
+wrote runs/lecture/evaluation.json and the samples
++ python -m gpt.plot --run runs/lecture
+wrote runs/lecture/loss.png
+wrote runs/lecture/context.png
++ python -m gpt.sample --prompt ROMEO: --length 500
+ROMEO:ahR$snpeoMebtosc fEeCnIhj . l
+db sdtoi steIw ,c .m' dnn dur gj 
+ sk aiPt ho dddevorenrd,R An   XD t ahusacas leCHliet hgvdPukfu'dr hnu t jMoeWmShW ml er nyosnf  O e.d ltmNDhhp Sii 
+fQns esEnlyohl a ont;yve  
+:h
+ ciatd v
+to omo'm.oaQ.emMr ak
+E Edi tedBnn c.yEk iuti  h. 'q'YbtC sL sl s y eoi r    t
+iei nnp rnolFaeC.YhDd Rxem r  Clthae
+,$ , d nhotnei iwm  h  h m
+e&oWm-ern'ht Qohe h  cytOi  Ks Dt$e siit,e -hyrtS isLlmAJ  ab i oo rt  ei,s
+H  ehGeINtpysWt otovSa
+ y   i
+hkh psate ,tZrlec ;ieeiwsm
+u.spe
++ python -m gpt.lecture_steps
+bigram by counting: 2.4819
+stage                  train     val  range over seeds  lecture
+bigram                2.4615  2.4869   2.4859-2.4883      2.5
+one attention head    2.3856  2.4036   2.4016-2.4075      2.4
+four heads            2.2404  2.2680   2.2617-2.2757     2.28
++ feed-forward        2.2162  2.2436   2.2380-2.2473     2.24
+3 residual blocks     1.9859  2.0851   2.0737-2.1011     2.08
++ layer norm          1.9759  2.0649   2.0526-2.0777     2.06
+wrote runs/lecture_steps.json
++ python -m gpt.plot --stages runs/lecture_steps.json
+wrote runs/lecture_steps.png
+quick run identical to the saved one: True
+stages identical: True
+full run step 0 identical: True

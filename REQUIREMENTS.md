@@ -109,9 +109,9 @@ full run accumulates gradients over two halves.
 | T3 | yes | Largest gap 0.013 ([results](results/lecture_steps.json)) |
 | T4 | yes | 2.55 with one character, 1.48 with 256 (best weights); 2.53 and 1.57 (last step) ([results](results/lecture/evaluation.json)). The gain comes almost entirely from the first 8 characters. |
 | T5 | yes | 29 characters for the best weights and 31 for the last step; 19 to 31 for real held-out text ([results](results/lecture/evaluation.json)) |
-| R1 | @@R1@@ | |
-| R2 | @@R2@@ | |
-| R3 | @@R3@@ | |
+| R1 | yes | [Log](results/fresh_clone.txt) of the commands in a fresh clone, on the same laptop |
+| R2 | yes | Checked claim by claim; each links to its file or is stated in `results/` |
+| R3 | yes | `git ls-files` contains only code, documents and small result files (under 0.6 MB) |
 
 ## Changes
 

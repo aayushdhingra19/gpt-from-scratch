@@ -100,7 +100,8 @@ python -m gpt.train --config configs/quick.json
 python -m gpt.sample --run runs/quick --prompt "ROMEO:"
 ```
 
-**Full version**, the result above:
+**Full version**, the result above (on the M3, 1 hour 42 minutes for training and about 7 minutes for
+`gpt.evaluate`):
 
 ```bash
 python -m gpt.train
@@ -176,6 +177,8 @@ checks target that kind of mistake.
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
   uninterrupted one, on the CPU and on the Mac GPU.
+- **A fresh clone reproduces the saved numbers.** The commands above were run in a new clone on the same laptop. The
+  quick run and the lecture stages matched `results/` exactly ([log](results/fresh_clone.txt)).
 - **A full run repeats exactly.** The 5,000-step training was run twice. All losses, weights and optimizer
   states are bit for bit identical ([output](results/repeated_run.txt)).
 - **Context helps, mostly nearby context.** On validation text the loss falls from 2.55 with one character
