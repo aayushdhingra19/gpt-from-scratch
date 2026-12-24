@@ -24,16 +24,18 @@ FREE_TO_CHANGE = {"max_steps", "eval_interval", "micro_batches"}
 def get_rng_state(device, batches):
     """Everything random: batch choice, and dropout on the CPU or the GPU."""
     state = {"batches": batches.get_state(), "cpu": torch.get_rng_state()}
-    if device != "cpu":
-        state["gpu"] = getattr(torch, device).get_rng_state()
+    kind = torch.device(device).type
+    if kind != "cpu":
+        state["gpu"] = getattr(torch, kind).get_rng_state()
     return state
 
 
 def set_rng_state(state, device, batches):
     batches.set_state(state["batches"])
     torch.set_rng_state(state["cpu"])
-    if device != "cpu" and "gpu" in state:
-        getattr(torch, device).set_rng_state(state["gpu"])
+    kind = torch.device(device).type
+    if kind != "cpu" and "gpu" in state:
+        getattr(torch, kind).set_rng_state(state["gpu"])
 
 
 def environment(device):
@@ -85,6 +87,8 @@ def train(config, out_dir, text, device, resume=False):
         changed = [k for k in config if k not in FREE_TO_CHANGE and config[k] != saved["config"].get(k)]
         if changed:
             raise ValueError(f"cannot resume with different settings: {', '.join(changed)}")
+        if config["max_steps"] < saved["step"]:
+            raise ValueError(f"this run is already at step {saved['step']}")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         step, history, earlier_seconds = saved["step"], saved["history"], saved["seconds"]
@@ -99,6 +103,10 @@ def train(config, out_dir, text, device, resume=False):
         metrics = {"config": config, "environment": environment(device), "history": history}
         content = json.dumps(metrics, indent=2) + "\n"
         write_atomically(out_dir / "metrics.json", lambda path: path.write_text(content))
+
+    def save_if_best(weights):
+        if weights["step"] == min(history, key=lambda h: h["val_loss"])["step"]:
+            write_atomically(out_dir / "best.pt", lambda path: torch.save(weights, path))
 
     def evaluate_and_save():
         model.eval()  # dropout off
@@ -118,8 +126,6 @@ def train(config, out_dir, text, device, resume=False):
             "step": step,
             "model": model.state_dict(),
         }
-        if history[-1]["val_loss"] == min(h["val_loss"] for h in history):
-            write_atomically(out_dir / "best.pt", lambda path: torch.save(weights, path))
         checkpoint = {
             **weights,
             "optimizer": optimizer.state_dict(),
@@ -128,6 +134,7 @@ def train(config, out_dir, text, device, resume=False):
             "rng": get_rng_state(device, batches),
         }
         write_atomically(checkpoint_path, lambda path: torch.save(checkpoint, path))
+        save_if_best(weights)
         write_metrics()
         print(
             f"step {step:5d}  train {history[-1]['train_loss']:.4f}  "
@@ -136,8 +143,10 @@ def train(config, out_dir, text, device, resume=False):
         )
 
     model.train()
-    if history:
-        write_metrics()  # a crash right after a checkpoint may have left the file behind
+    if resume:
+        # A crash right after the checkpoint may have prevented these two writes.
+        save_if_best({key: saved[key] for key in ("config", "chars", "step", "model")})
+        write_metrics()
     else:
         evaluate_and_save()
     while step < config["max_steps"]:

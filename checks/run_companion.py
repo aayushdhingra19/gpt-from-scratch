@@ -33,7 +33,10 @@ if __name__ == "__main__":
         script = script.replace(old, new)
 
     log = Path("results") / f"companion_{args.commit}.txt"
-    print(f"running gpt.py at {args.commit}; output in {log}")
-    with log.open("w") as output:
+    print(f"running gpt.py at {args.commit}; output goes to runs/ first, then to {log}")
+    unfinished = Path("runs") / log.name  # an earlier result is replaced only on success
+    unfinished.parent.mkdir(exist_ok=True)
+    with unfinished.open("w") as output:
         command = [sys.executable, "-u", "-c", script]
         subprocess.run(command, cwd=args.folder, stdout=output, stderr=subprocess.STDOUT, check=True)
+    unfinished.replace(log)

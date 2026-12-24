@@ -25,6 +25,8 @@ def generate_text(model, vocab, prompt, length, seed):
     """Return the prompt followed by `length` sampled characters."""
     if not prompt:
         raise ValueError("the prompt needs at least one character")
+    if length < 0:
+        raise ValueError("the length cannot be negative")
     device = next(model.parameters()).device
     torch.manual_seed(seed)
     out = model.generate(vocab.encode(prompt)[None].to(device), length)

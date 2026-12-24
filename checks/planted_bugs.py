@@ -13,6 +13,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from gpt import data
+
 ROOT = Path(__file__).resolve().parent.parent
 BUGS = [
     # description, file, correct code, buggy code
@@ -43,10 +45,21 @@ BUGS = [
     ("optimizer state lost on resume", "train.py", 'optimizer.load_state_dict(saved["optimizer"])', "pass"),
     ("random state lost on resume", "train.py", 'set_rng_state(saved["rng"], device, batches)', "pass"),
     ("validation loss computed on training text", "train.py", "mean_loss(model, val_tokens", "mean_loss(model, train_tokens"),
-    ("latest weights saved as the best", "train.py", 'if history[-1]["val_loss"] == min(h["val_loss"] for h in history):', "if True:"),
+    ("latest weights saved as the best", "train.py", 'if weights["step"] == min(history, key=lambda h: h["val_loss"])["step"]:', "if True:"),
+    ("best weights not updated after a resume", "train.py", 'min(history, key=lambda h: h["val_loss"])["step"]:', 'min(history, key=lambda h: h["val_loss"])["step"] and not resume:'),
+    ("training time before a resume lost", "train.py", "seconds = earlier_seconds + time", "seconds = time"),
     ("configured learning rate ignored", "train.py", 'lr=config["learning_rate"]', "lr=1e-2"),
+    ("best and final weights swapped", "sample.py", '"best": "best.pt", "final": "checkpoint.pt"', '"best": "checkpoint.pt", "final": "best.pt"'),
     ("dropout on while sampling", "sample.py", ".eval(), vocab", ", vocab"),
     ("windows averaged instead of characters", "evaluate.py", "torch.cat([full.flatten(), tail.flatten()]).double().mean()", "((full.mean() + tail.mean()) / 2)"),
+    ("context curves swapped", "evaluate.py", '("training", train[: len(val)]), ("validation", val)', '("validation", train[: len(val)]), ("training", val)'),
+    ("wrong part scored as the new play", "evaluate.py", "mean_loss(model, val[tempest:]", "mean_loss(model, val[:tempest]"),
+    ("copying checked against validation text", "evaluate.py", "longest_shared_passage(sample, train_text)", "longest_shared_passage(sample, val_text)"),
+    ("lecture's estimate made on training text", "evaluate.py", "random_batch_loss(model, val,", "random_batch_loss(model, train,"),
+    ("stride ignored", "evaluate.py", "tokens.unfold(0, block_size + 1, stride)", "tokens.unfold(0, block_size + 1, 1)"),
+    ("highest loss marked as the best", "plot.py", 'min(history, key=lambda h: h["val_loss"])', 'max(history, key=lambda h: h["val_loss"])'),
+    ("plotted curves swapped", "plot.py", '("train_loss", "training", BLUE), ("val_loss", "validation", ORANGE)', '("val_loss", "training", BLUE), ("train_loss", "validation", ORANGE)'),
+    ("stage models not seeded", "lecture_steps.py", "    torch.manual_seed(seed)\n", ""),
     ("evaluation drops the final window", "evaluate.py", "if len(rest) > 1", "if False"),
 ]
 
@@ -71,6 +84,7 @@ def tests_pass(file, correct, buggy):
 
 
 if __name__ == "__main__":
+    data.load_text()  # the copies share one download
     # Without this, a broken copy would make every bug look caught.
     assert tests_pass("model.py", ".triu(1)", ".triu(1)"), "tests fail on the correct code"
     print("passes  correct code")

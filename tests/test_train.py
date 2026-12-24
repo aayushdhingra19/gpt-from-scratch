@@ -2,8 +2,9 @@ import json
 
 import pytest
 import torch
+from helpers import slow_mean_loss
 
-from gpt.sample import generate_text, load_model
+from gpt.sample import WEIGHTS, generate_text, load_model
 from gpt.train import available_devices, train
 
 CONFIG = {
@@ -68,13 +69,8 @@ def test_logged_losses_match_a_separate_calculation(tmp_path):
     logged = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"][-1]
     model, vocab = load_model(tmp_path / "run" / "checkpoint.pt", "cpu")
     tokens, cut = vocab.encode(text), int(0.9 * len(text))
-    for part, key in ((tokens[:cut], "train_loss"), (tokens[cut:], "val_loss")):
-        total = 0.0
-        for start in range(0, len(part) - 1, 16):
-            window = part[start : start + 17]
-            log_probs = model(window[None, :-1])[0][0].log_softmax(-1)
-            total -= sum(log_probs[t, c].item() for t, c in enumerate(window[1:].tolist()))
-        assert logged[key] == pytest.approx(total / (len(part) - 1), abs=1e-4)
+    assert logged["train_loss"] == pytest.approx(slow_mean_loss(model, tokens[:cut], 16), abs=1e-4)
+    assert logged["val_loss"] == pytest.approx(slow_mean_loss(model, tokens[cut:], 16), abs=1e-4)
     assert abs(logged["train_loss"] - logged["val_loss"]) > 0.01
 
 
@@ -97,19 +93,66 @@ def test_validation_text_never_influences_the_weights(tmp_path):
     assert same(weights(tmp_path / "a"), weights(tmp_path / "b"))
 
 
-def test_best_weights_are_those_with_the_lowest_validation_loss(tmp_path):
-    # A partly similar ending: its loss first falls, then rises with overfitting.
-    text = "abcdefgh" * 450 + "abcdeahf" * 50
-    config = {**CONFIG, "max_steps": 40, "eval_interval": 5, "learning_rate": 3e-3}
-    train(config, tmp_path / "run", text, device="cpu")
-    history = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"]
-    lowest = min(history, key=lambda h: h["val_loss"])
-    assert 0 < lowest["step"] < 40  # otherwise this test could not tell best from last
+# A partly similar ending: its loss first falls, then rises with overfitting.
+OVERFITTING_TEXT = "abcdefgh" * 450 + "abcdeahf" * 50
+OVERFITTING = {**CONFIG, "max_steps": 40, "eval_interval": 5, "learning_rate": 3e-3}
 
-    best = torch.load(tmp_path / "run" / "best.pt", weights_only=True)
-    assert best["step"] == lowest["step"]
-    train({**config, "max_steps": lowest["step"]}, tmp_path / "short", text, device="cpu")
-    assert same(best["model"], weights(tmp_path / "short"))
+
+def saved_step(run, name):
+    return torch.load(run / WEIGHTS[name], weights_only=True)["step"]
+
+
+def lowest_step(run):
+    history = json.loads((run / "metrics.json").read_text())["history"]
+    return min(history, key=lambda h: h["val_loss"])["step"]
+
+
+def test_best_weights_are_those_with_the_lowest_validation_loss(tmp_path):
+    run = tmp_path / "run"
+    train(OVERFITTING, run, OVERFITTING_TEXT, device="cpu")
+    best = lowest_step(run)
+    assert 0 < best < 40  # otherwise this test could not tell best from last
+    assert (saved_step(run, "best"), saved_step(run, "final")) == (best, 40)
+    train({**OVERFITTING, "max_steps": best}, tmp_path / "short", OVERFITTING_TEXT, device="cpu")
+    saved = torch.load(run / "best.pt", weights_only=True)["model"]
+    assert same(saved, weights(tmp_path / "short"))
+
+
+def test_best_weights_are_still_updated_after_resuming(tmp_path):
+    run = tmp_path / "run"
+    train({**OVERFITTING, "max_steps": 5}, run, OVERFITTING_TEXT, device="cpu")
+    train(OVERFITTING, run, OVERFITTING_TEXT, device="cpu", resume=True)
+    assert saved_step(run, "best") == lowest_step(run) > 5
+
+
+def test_resuming_restores_best_weights_lost_in_a_crash(tmp_path):
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu")
+    assert saved_step(tmp_path / "run", "best") == 8
+    (tmp_path / "run" / "best.pt").unlink()
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu", resume=True)
+    assert saved_step(tmp_path / "run", "best") == 8
+
+
+def test_training_time_accumulates_over_resumes(tmp_path):
+    train({**CONFIG, "max_steps": 4}, tmp_path / "run", TEXT, device="cpu")
+    path = tmp_path / "run" / "checkpoint.pt"
+    checkpoint = torch.load(path, weights_only=True)
+    torch.save({**checkpoint, "seconds": 1000.0}, path)
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu", resume=True)
+    history = json.loads((tmp_path / "run" / "metrics.json").read_text())["history"]
+    assert history[-1]["seconds"] > 1000
+
+
+def test_resuming_to_an_earlier_step_is_rejected(tmp_path):
+    train(CONFIG, tmp_path / "run", TEXT, device="cpu")
+    with pytest.raises(ValueError, match="already at step 8"):
+        train({**CONFIG, "max_steps": 4}, tmp_path / "run", TEXT, device="cpu", resume=True)
+
+
+def test_device_may_carry_an_index(tmp_path):
+    train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu:0")
+    train({**CONFIG, "max_steps": 2}, tmp_path / "run", TEXT, device="cpu:0", resume=True)
+    assert saved_step(tmp_path / "run", "final") == 2
 
 
 def test_existing_run_is_not_overwritten(tmp_path):
@@ -161,8 +204,10 @@ def test_checkpoint_generates_repeatable_text(tmp_path):
     assert first != generate_text(model, vocab, "the ", 30, seed=6)
 
 
-def test_empty_prompt_is_rejected(tmp_path):
+def test_empty_prompt_and_negative_length_are_rejected(tmp_path):
     train({**CONFIG, "max_steps": 1}, tmp_path / "run", TEXT, device="cpu")
     model, vocab = load_model(tmp_path / "run" / "checkpoint.pt", "cpu")
     with pytest.raises(ValueError, match="prompt"):
         generate_text(model, vocab, "", 5, seed=0)
+    with pytest.raises(ValueError, match="length"):
+        generate_text(model, vocab, "t", -5, seed=0)

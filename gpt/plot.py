@@ -1,4 +1,4 @@
-"""Draw the figures from saved results; no numbers are entered by hand here."""
+"""Draw the figures from saved results. Only the lecture's own 1.48 is typed in."""
 
 import argparse
 import json
@@ -57,12 +57,18 @@ def plot_loss(run):
 
 
 def plot_context(run):
-    by_context = json.loads((run / "evaluation.json").read_text())["best"]["loss_by_context_length"]
+    evaluation = json.loads((run / "evaluation.json").read_text())
+    history = json.loads((run / "metrics.json").read_text())["history"]
+    if evaluation["final"]["step"] != history[-1]["step"]:
+        raise ValueError("evaluation.json is older than the last checkpoint: run gpt.evaluate again")
+    by_context = evaluation["best"]["loss_by_context_length"]
     figure, axes = new_figure("Loss by how much earlier text the model can see (best weights)")
     for name, color in (("training", BLUE), ("validation", ORANGE)):
         losses = by_context[name]["loss"]
         # Average within 1, 2, 3-4, 5-8, ... characters: single lengths are noisy.
         edges = [0] + [2**i for i in range(len(losses).bit_length())]
+        if edges[-1] < len(losses):
+            edges.append(len(losses))
         means = [statistics.mean(losses[a:b]) for a, b in zip(edges, edges[1:])]
         axes.plot(range(len(means)), means, color=color, lw=2, marker="o", ms=5, label=f"{name} text")
         axes.annotate(f"{means[-1]:.2f}", (len(means) - 1, means[-1]), (8, -3), textcoords="offset points")
@@ -95,6 +101,8 @@ def main():
     parser.add_argument("--run", type=Path, help="folder with metrics.json and evaluation.json")
     parser.add_argument("--stages", type=Path, help="output of gpt.lecture_steps")
     args = parser.parse_args()
+    if not (args.run or args.stages):
+        parser.error("nothing to draw: give --run or --stages")
     if args.run:
         plot_loss(args.run)
         if (args.run / "evaluation.json").exists():

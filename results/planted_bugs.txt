@@ -27,8 +27,19 @@ caught  train.py     optimizer state lost on resume
 caught  train.py     random state lost on resume
 caught  train.py     validation loss computed on training text
 caught  train.py     latest weights saved as the best
+caught  train.py     best weights not updated after a resume
+caught  train.py     training time before a resume lost
 caught  train.py     configured learning rate ignored
+caught  sample.py    best and final weights swapped
 caught  sample.py    dropout on while sampling
 caught  evaluate.py  windows averaged instead of characters
+caught  evaluate.py  context curves swapped
+caught  evaluate.py  wrong part scored as the new play
+caught  evaluate.py  copying checked against validation text
+caught  evaluate.py  lecture's estimate made on training text
+caught  evaluate.py  stride ignored
+caught  plot.py      highest loss marked as the best
+caught  plot.py      plotted curves swapped
+caught  lecture_steps.py stage models not seeded
 caught  evaluate.py  evaluation drops the final window
-32 of 32 planted bugs caught
+43 of 43 planted bugs caught

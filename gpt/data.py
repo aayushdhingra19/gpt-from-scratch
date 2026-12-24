@@ -25,7 +25,8 @@ def load_text(path=DATA_PATH):
         with urllib.request.urlopen(DATA_URL, timeout=60) as response:
             raw = response.read()
     if hashlib.sha256(raw).hexdigest() != DATA_SHA256:
-        raise ValueError(f"{path} does not match the expected SHA-256; delete it and retry")
+        advice = f"delete {path} and retry" if path.exists() else "the download failed, so retry"
+        raise ValueError(f"the dataset does not match the expected SHA-256: {advice}")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)

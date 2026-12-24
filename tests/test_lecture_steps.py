@@ -1,6 +1,9 @@
+from dataclasses import replace
+
 import torch
 
-from gpt.lecture_steps import STAGES, Head, average_loop, average_matrix, average_softmax, count_bigram_loss
+from gpt import data
+from gpt.lecture_steps import STAGES, Head, average_loop, average_matrix, average_softmax, count_bigram_loss, train_stage
 from gpt.model import Attention
 
 
@@ -47,3 +50,12 @@ def test_count_bigram_loss_on_a_known_sequence():
     tokens = torch.tensor([0, 1] * 5000)
     assert count_bigram_loss(tokens, tokens, 2) < 1e-3
     assert abs(count_bigram_loss(tokens[:1], tokens, 2) - 0.6931) < 1e-3
+
+
+def test_stage_results_depend_on_the_seed_and_nothing_else(monkeypatch):
+    monkeypatch.setattr(data, "load_text", lambda: "to be, or not to be: that is the question.\n" * 20)
+    name = "four heads"
+    monkeypatch.setitem(STAGES, name, replace(STAGES[name], steps=3))
+    first = train_stage(name, seed=1)
+    assert first == train_stage(name, seed=1)
+    assert first != train_stage(name, seed=2)

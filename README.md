@@ -150,8 +150,8 @@ checks target that kind of mistake.
   current companion model agree to about 1e-13 after ten optimizer steps in double precision.
   With this project's trained weights loaded, the companion model also gives the same
   validation loss ([output](results/companion_comparison.txt)).
-- **The tests catch real bugs.** 32 bugs were planted one at a time, such as a mask that
-  leaks the next character or a softmax over the wrong axis. The tests catch all 32
+- **The tests catch real bugs.** 43 bugs were planted one at a time, such as a mask that
+  leaks the next character or a softmax over the wrong axis. The tests catch all 43
   ([list](results/planted_bugs.txt)). An early version of the tests missed some of
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
