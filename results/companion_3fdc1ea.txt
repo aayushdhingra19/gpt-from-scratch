@@ -1,0 +1,32 @@
+10.788929 M parameters
+step 0: train loss 4.2840, val loss 4.2821
+step 500: train loss 1.9953, val loss 2.0778
+step 1000: train loss 1.6001, val loss 1.7719
+step 1500: train loss 1.4425, val loss 1.6477
+step 2000: train loss 1.3390, val loss 1.5694
+step 2500: train loss 1.2809, val loss 1.5205
+step 3000: train loss 1.2264, val loss 1.4982
+step 3500: train loss 1.1873, val loss 1.4818
+step 4000: train loss 1.1460, val loss 1.4859
+step 4500: train loss 1.1080, val loss 1.4701
+step 4999: train loss 1.0746, val loss 1.4840
+
+
+SICNIUS:
+You say, good night, I hope, speak London France had
+stoleness of your shame, I bush used with a
+clealured knifies.
+
+CORIOLANUS:
+Not what's not for in your uncle hours
+What I were condemn'd. Will you do me
+bid me my head in purpose. Camill my counsel
+I not just with you: bear my wring winds
+'Tis pudge an mind-started man's majesty.
+
+MENENIUS:
+She tand it was much. O marry, knocks heart,
+I was delague near made them day story,
+All well their royal ribb leaderen lean themselves.
+
+First S
