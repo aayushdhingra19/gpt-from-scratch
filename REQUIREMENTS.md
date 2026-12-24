@@ -35,7 +35,7 @@ trained on Tiny Shakespeare, that generates Shakespeare-like text.
 | The lecture says residual blocks start out contributing very little. | True of GPT-2, which scales residual weights by 1/√N at the start. Neither the lecture code nor the companion code does this. | Uses the companion code's current initialisation (normal, std 0.02, zero biases) and does not claim the GPT-2 scaling. |
 | The original paper normalises after each sub-layer; the lecture normalises before. | The lecture says so itself. GPT-2 also normalises before. | Normalises before, plus one final layer norm. |
 | Two reference losses exist: 1.48 (lecture) and 1.4697 (nanoGPT README). | nanoGPT uses another learning-rate schedule, GELU and weight tying, and reports its *best* checkpoint. | Compares with 1.48, the closer setup, and reports the *final* step. |
-| The model behind the lecture's 1.48 is not the companion repo's current model. | The first committed `gpt.py` (`3fdc1ea`) uses PyTorch's default initialisation and scales attention by √384. The repo corrected the scaling (`988848a`) and the initialisation (`d38c865`) after the video. | Uses both corrections. All other settings match, so 1.48 is a close reference, not an identical setup. The effect of the two corrections was not measured. |
+| The model behind the lecture's 1.48 is not the companion repo's current model. | The first committed `gpt.py` (`3fdc1ea`) uses PyTorch's default initialisation and scales attention by √384. The repo corrected the scaling (`988848a`) and the initialisation (`d38c865`) after the video. | Uses both corrections. All other settings match, so 1.48 is a close reference, not an identical setup. Their combined effect was measured by training both versions of the companion script (see the README). |
 
 ## Scope
 
@@ -93,9 +93,29 @@ plus evaluation, so the model is **not** scaled down. Splitting each batch into 
 took 0.49 s per half and cut GPU memory from 4.4 GB to 2.3 GB, so the
 full run accumulates gradients over two halves.
 
+## Outcomes
+
+| | Met? | Evidence |
+|---|---|---|
+| C1 | yes | `tests/test_data.py` |
+| C2 | yes | `test_later_tokens_never_change_earlier_predictions` |
+| C3 | yes | `test_batched_attention_equals_separate_heads`, `test_attention_matches_pytorch` |
+| C4 | yes | `test_parameter_count_matches_the_companion_model` |
+| C5 | **no** | The trained model started at 4.299 on training text, 0.125 above ln 65. Explained below. |
+| C6 | yes | `test_can_memorise_one_batch` |
+| C7 | yes | `test_resumed_run_is_identical_to_an_uninterrupted_one`, on CPU and Mac GPU |
+| T1 | yes | @@TIME@@ ([log](results/lecture/metrics.json)) |
+| T2 | **no** | 1.569 at the last step. The best weights reach 1.485. Explained in the README under "Why it ends above the lecture's 1.48". |
+| T3 | yes | Largest gap 0.013 ([results](results/lecture_steps.json)) |
+| T4 | yes | @@T4@@ ([results](results/lecture/evaluation.json)). The gain comes almost entirely from the first 8 characters. |
+| T5 | yes | @@T5@@ |
+| R1 | @@R1@@ | |
+| R2 | @@R2@@ | |
+| R3 | @@R3@@ | |
+
 ## Changes
 
-No criterion was changed. Two things were learned later:
+No criterion was changed. This was learned along the way:
 
 - **C5 was set too tight.** It assumed an untrained loss of almost exactly ln 65. The
   chosen initialisation gives logits with variance 384 × 0.02² ≈ 0.15, which adds about
@@ -105,3 +125,6 @@ No criterion was changed. Two things were learned later:
 - An independent review after the first version found that the 1.48 comparison was not an
   identical setup, that resuming with changed settings was silently accepted, and that several
   plausible bugs would have passed the tests. The table above, the code and the tests were corrected.
+- **Best weights added.** The plan was to report only the last step. The first full run overfitted after
+  step 3,250, so training now also keeps the weights with the lowest validation loss. Both are reported,
+  and T2 is still judged on the last step, as written.

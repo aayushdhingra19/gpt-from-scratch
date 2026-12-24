@@ -7,34 +7,54 @@ with an independent implementation, tests, and saved evidence for every result.
 
 ## Result
 
-The full-size model from the lecture (10.8 million parameters, 5,000 steps) was
-trained on a base MacBook with an Apple M3 chip and 8 GB of memory in **@@TIME@@**.
+The full-size model from the lecture (10.8 million parameters, 5,000 steps) was trained on a
+base MacBook with an Apple M3 chip and 8 GB of memory in @@TIME@@.
 
 | | Validation loss |
 |---|---|
-| Untrained | @@V0@@ |
+| Untrained | 4.30 |
 | Bigram table, counted from the training text | 2.48 |
-| **This model, whole validation split** | **@@VAL@@** |
-| This model, measured the lecture's way | @@VALR@@ |
-| Quoted in the lecture | 1.48 |
+| **This model, best weights (step 3,250)** | **1.485** |
+| This model, last step (5,000) | 1.569 |
+| Quoted in the lecture, last step | 1.48 |
 
-Loss is the average negative log-probability of the correct next character, so
-lower is better. @@VAL@@ means the model gives the correct character a
-probability of about @@PROB@@ (geometric mean), against 1/65 for a blind guess.
-
-The lecture's 1.48 is a close reference, not an identical setup. The model in the video
-used PyTorch's default initialisation and scaled attention by the full width. This one uses the
-corrections the companion code received afterwards. All other settings are the same.
+Loss is the average negative log-probability of the correct next character, so lower is
+better. At 1.485 the model gives the correct character a probability of about 0.23 (geometric
+mean), against 1/65 for a blind guess. The best weights were picked by validation loss, which
+makes that number slightly optimistic.
 
 ![Loss during training](results/lecture/loss.png)
 
-The beginning of its [10,000-character sample](results/lecture/sample.txt), unedited:
+The beginning of a [10,000-character sample](results/lecture/sample_best.txt) from the best
+weights, unedited:
 
 ```text
 @@SAMPLE@@
 ```
 
-@@COMMENT@@
+It has learned spelling, speaker names, line breaks and the rhythm of a play, but not meaning.
+
+### Why it ends above the lecture's 1.48
+
+After step 3,250 the validation loss rises while the training loss keeps falling: the model
+starts to memorise. That missed the target set in advance for the last step (1.53), so the cause was
+investigated instead of moving the target.
+
+The lecture's companion code was corrected after the video, in two places: the initial weights
+and the scaling of attention. This project includes both corrections. To see their effect without
+relying on any code from this project, the lecture's own script was trained on the same laptop
+in both versions:
+
+| Model | Last step: training | Last step: validation | Lowest validation |
+|---|---|---|---|
+| Companion script as in the video ([log](results/companion_3fdc1ea.txt)) | 1.07 | 1.48 | 1.47 (step 4,500) |
+| Companion script, corrected ([log](results/companion_5220142.txt)) | 0.86 | 1.56 | 1.49 (step 2,000) |
+| This project | 0.87 | 1.57 | 1.49 (step 3,250) |
+
+The video's version gives the lecture's number, and the corrected version behaves like this
+project. With the corrections the model learns faster, so it also starts to overfit earlier. Each
+model was trained with one seed, and the two corrections were not tested separately. The companion
+losses are estimates from 50 random batches every 500 steps, so their last digit is uncertain.
 
 ## Run it
 
@@ -68,6 +88,9 @@ python -m gpt.evaluate
 python -m gpt.plot --run runs/lecture
 python -m gpt.sample --prompt "ROMEO:" --length 500
 ```
+
+Training leaves two sets of weights: the ones with the lowest validation loss, which `gpt.sample`
+uses, and the final ones (`--weights final`).
 
 A checkpoint is saved every 250 steps. If training is interrupted, continue with
 `python -m gpt.train --resume`. If memory runs out, raise `micro_batches` in
@@ -113,7 +136,7 @@ quotes. (As in the full model, attention is scaled by the head size, which the l
 | `gpt/model.py` | The Transformer |
 | `gpt/train.py` | Training loop and checkpoints |
 | `gpt/sample.py` | Text generation |
-| `gpt/evaluate.py` | Exact losses, use of context, copying check |
+| `gpt/evaluate.py` | Exact losses, use of context, copying check, for best and final weights |
 | `gpt/lecture_steps.py` | The lecture's intermediate models |
 | `gpt/plot.py` | Figures from saved results |
 | `tests/`, `checks/` | Correctness evidence, described below |
@@ -127,19 +150,22 @@ checks target that kind of mistake.
   current companion model agree to about 1e-13 after ten optimizer steps in double precision.
   With this project's trained weights loaded, the companion model also gives the same
   validation loss ([output](results/companion_comparison.txt)).
-- **The tests catch real bugs.** 31 bugs were planted one at a time, such as a mask that
-  leaks the next character or a softmax over the wrong axis. The tests catch all 31
+- **The tests catch real bugs.** 32 bugs were planted one at a time, such as a mask that
+  leaks the next character or a softmax over the wrong axis. The tests catch all 32
   ([list](results/planted_bugs.txt)). An early version of the tests missed some of
   them and was improved, so this shows what is covered, not that no other bug could slip through.
 - **Exact resume.** A run that is stopped and resumed ends with weights identical to an
   uninterrupted one, on the CPU and on the Mac GPU.
-- **It uses context.** Validation loss falls from @@C1@@ with one character of context to
-  @@C256@@ with 256 ([figure](results/lecture/context.png)).
-- **It mostly does not copy.** @@COPY@@
+- **A full run repeats exactly.** @@REPEAT@@
+- **Context helps, up to a point.** On validation text the loss falls from @@C1@@ with one character of
+  context to @@C8@@ with 5 to 8, then stays about level. On training text it keeps falling, to
+  @@CT@@ ([figure](results/lecture/context.png)). So distant characters do reach the model, but what it learned
+  from them does not carry over to unfamiliar text.
+- **It does not copy long passages.** @@COPY@@
 
 The checks can be repeated with `python -m checks.planted_bugs`, `checks.untrained_loss`,
 `checks.gpu_repeatability` (Apple GPU) and `checks.compare_with_companion` (needs a clone of the companion code,
-see the file).
+see the file). `checks.run_companion` repeats the comparison under "Result".
 
 [REQUIREMENTS.md](REQUIREMENTS.md) lists the acceptance criteria, set before the code was
 written, and how each one turned out. It also covers where the sources disagree or contain mistakes.
@@ -151,8 +177,8 @@ written, and how each one turned out. It also covers where the sources disagree 
 - **Loss over the whole split.** The lecture averages 200 random batches, which adds noise.
   Here every validation character after the first counts exactly once. The lecture's estimate is
   reported as well, for a like-for-like comparison.
-- **Final step, not best step.** Choosing the checkpoint with the lowest validation loss
-  would make the result look slightly better than it is.
+- **Best and last weights are both reported.** The last step is what the lecture reports, so it is the
+  fair comparison. The best weights are the ones worth using.
 - **Embedding as a matrix product.** PyTorch's embedding lookup has a gradient that varies
   slightly between runs on Apple GPUs. Multiplying by one-hot vectors gives the
   same result and makes runs repeatable ([measurement](results/gpu_repeatability.txt)).
@@ -165,11 +191,10 @@ written, and how each one turned out. It also covers where the sources disagree 
 - Most of the validation text is not completely new. The lecture's 90% cut falls inside *The Taming
   of the Shrew*, so 69% of the validation split is the rest of a play the model has partly read. Its
   loss there is @@VSEEN@@. On *The Tempest*, which it never saw, the loss is @@VNEW@@. The lecture uses the same split.
-- The full model was trained once, with one seed, so its run-to-run variation is unknown.
-- Repeated short runs were bit-identical on this machine. Other hardware or PyTorch
-  versions will give slightly different numbers.
-- There is no separate test set, as in the lecture. The validation split was not used to
-  tune anything here, but the lecture's settings may have been chosen on it.
+- The full model was trained with one seed, so how much the result depends on the seed is unknown.
+- Other hardware or PyTorch versions will give slightly different numbers.
+- There is no separate test set, as in the lecture. The validation split was used
+  here only to pick the best weights, but the lecture's settings may have been chosen on it.
 
 ## Credits
 
